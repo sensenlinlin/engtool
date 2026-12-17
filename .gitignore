@@ -1,0 +1,15 @@
+/build/
+/.mygo/
+/dist/
+mygo_windows_*.syso
+mygo_*.syso
+*.exe
+!scripts/*.ps1
+*.log
+*.rx
+recordings/
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

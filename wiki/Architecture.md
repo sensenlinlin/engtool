@@ -1,0 +1,102 @@
+# 架构与开发
+
+完整版见仓库 `docs/开发说明.md`，本页给出 Wiki 版要点。
+
+## 技术栈
+
+- **Go 1.27+**，单二进制静态发布（Windows 下 `EngTool.exe` 约 15 MB）。
+- **MyGo v0.11 Native UI**：界面由 Go 描述、GPU 绘制，不启动 WebView，不需要 Bun/Node。
+- **模块化单体**：一个主程序、四组页面，共享链路、编解码、重连、定时发送、日志与录制底座。
+
+## 目录
+
+```
+main.go / app.go      入口、窗口、侧栏、touch 节流重绘
+page_*.go             12 个页面视图与交互
+helpers.go             card / hint / logPanel / termLog 等
+logring.go            TCP 服务端页的日志环（含存盘）
+internal/codec        ASCII(转义) 与 HEX
+internal/link         Link 接口 + Serial / TCPClient / TCPServer / UDP
+internal/session      会话：重连、心跳、定时发送、日志环、录制
+internal/probe        CIDR 展开、扫描、ping、TCP/Telnet 探测
+internal/proto/mqttx  paho 客户端封装 + mochi-mqtt Broker 封装
+internal/proto/modbus CRC16、Bank、Master、TCPSlave、RTUSlave
+internal/proto/iec104 APCI/ASDU、Master、Slave
+docs/                 使用手册、开发说明
+wiki/                 Wiki 源文件（同步到 Gitee Wiki）
+scripts/sync-wiki.ps1 Wiki 同步脚本
+```
+
+## 关键设计
+
+### Link 接口
+
+`Open / Read / Write / Close / State / LocalAddr / RemoteAddr`；`Open` 必须可重复调用（失败或 Close 后再次 Open 即重连）。串口读超时 100 ms 返回 `(0, nil)`；TCP 客户端每次重连新建连接并替换旧连接。
+
+TCP 服务端是监听型，不实现 Link，独立提供 `Start/Stop/Clients/Send(clientID, data)`（`clientID=0` 广播）。
+
+### Session（重连 / 定时 / 心跳 / 日志 / 录制）
+
+- 状态：Idle → Connecting → Online → (Reconnecting) → Closed / Error。
+- 自动重连：退避 300 ms 起、每次翻倍、上限 5 s，成功后复位；关闭自动重连时断开即 Error。
+- 单写协程：手动/定时/心跳全部进 `writeCh`，串行写出；离线写入返回 `ErrNotOnline`，队列满返回 `ErrQueueFull`；建连前排空旧队列。
+- 心跳：空闲达到 `HeartbeatInterval` 才发，日志标记 `心跳`。
+- 定时发送：独立 ticker goroutine，每拍 `Write(payload, "定时")`，离线自动跳过，最小周期 10 ms。
+- 日志环：固定 2000 条覆盖写；`Revision()` 单调递增供界面缓存；`Snapshot()` 返回副本。
+- 录制：`.log` 全量可读日志（HEX+ASCII），`.rx` 仅 RX 原始字节。
+
+### UI 线程模型
+
+- 后台 goroutine（收发、扫描、协议回调）只写共享数据并 `App.touch()` 置脏。
+- 80 ms 定时器发现脏标记后 `mygo.RunOnMain(win.Invalidate)`，把一批更新合并成一帧。
+- 页面日志用 `termLog` 缓存格式化结果，仅当 `Revision()` 或显示模式变化才重算；`ui.List` 只渲染可见行并 `FollowEnd`。
+- 长耗时动作（连接、读取、遥控等）放 goroutine，结果写回锁保护的状态后 `touch`。
+
+### 探测
+
+存活 = ICMP ping 或任一 TCP 端口可连；ping 优先 pro-bing 的非特权实现，失败回退系统 `ping`（解析 `time=/时间=`），因此中文 Windows 也能用。Telnet 探测额外读取首包横幅。
+
+### Modbus
+
+自研实现：CRC16（初值 0xFFFF、多项式 0xA001）；`Bank.HandlePDU` 支持 01/02/03/04/05/06/16 与异常 01/02/03；主站 RTU 按功能码推算长度并以 50 ms 静默切帧，TCP 校验 MBAP 事务号；从站 TCP/RTU 共用 Bank。
+
+### IEC104
+
+自研最小子集：U/S/I 帧；STARTDT/STOPDT/TESTFR；总召（100）、单点遥控（45）；解析类型 1/3/9/11/13 及带时标变体 30/31/34/35/36（时标跳过）。主站收 I 帧即回 S 帧、收到 TESTFR 自动确认；从站总召按 激活确认(7) → 各点(20) → 激活终止(10) 应答，`Broadcast()` 按 突发(3) 上送。
+
+### MQTT
+
+`paho.mqtt.golang` 客户端（自动重连 + 重连后恢复订阅 + 异步消息回调）与内嵌 `mochi-mqtt` Broker（匿名 AllowHook、TCP 监听、`Serve` 后台运行）。
+
+## 测试
+
+```
+go test ./...     # 核心包 + UI 无窗口测试（ui.Tester）
+go vet ./...
+```
+
+- 协议包都有环回测试（主站 ↔ 从站 / 本地监听）。
+- UI 测试覆盖：12 个页面渲染、侧栏点击切换、TCP 客户端真实回显并在渲染结果中出现 `RX ...` 行。
+
+## 扩展步骤
+
+1. 新链路：实现 `link.Link`，在 `terminalPage` 增加分支（配置控件、构造 Link、文案）。
+2. 新协议：`internal/proto/<name>` 编解码 + 主/从 + 环回测试；`page_<name>.go` 页面；`app.go` 加侧栏项。
+3. 协议日志统一 `codec.EncodeHex`；时间戳风格与现有日志一致。
+
+## 发布
+
+- 版本号见 `mygo.json`；`go tool mygo build` 产出 `build/windows-amd64/EngTool.exe` 与安装包。
+- 发版同步更新 `wiki/Changelog.md`、README 徽章与 `docs/`。
+
+## 文档与 Wiki 同步（强制）
+
+- `wiki/` 是 Wiki 的单一事实来源；代码提交涉及功能、字段、协议范围、限制、版本时，**同一提交**内同步更新 `wiki/*.md` 与 `docs/*.md`。
+- 推送代码后运行：
+
+```powershell
+$env:GITEE_OWNER="sensenlin91"; $env:GITEE_TOKEN="<PAT>"; ./scripts/sync-wiki.ps1
+```
+
+脚本克隆 Gitee Wiki 仓库（`<owner>/engtool.wiki.git`），以 `wiki/` 覆盖并提交推送。
+AtomGit 当前未提供独立 Wiki 仓库访问方式时，以主仓库 `wiki/` 目录为准。
