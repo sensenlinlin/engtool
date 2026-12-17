@@ -207,10 +207,10 @@ func (p *probePage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.cidr).Label("网段 (CIDR)").Placeholder("192.168.1.0/24").Width(180)
-			ui.TextInput(c, &p.ports).Label("探测端口（逗号 / 范围）").Placeholder("22,23,80,443,502").Width(230)
-			ui.TextInput(c, &p.timeoutMs).Label("超时 ms").Width(84)
-			ui.TextInput(c, &p.concurrency).Label("并发").Width(70)
+			labeled(c, "网段 (CIDR)", func() { ui.TextInput(c, &p.cidr).Placeholder("192.168.1.0/24").Width(180) })
+			labeled(c, "探测端口（逗号 / 范围）", func() { ui.TextInput(c, &p.ports).Placeholder("22,23,80,443,502").Width(230) })
+			labeled(c, "超时 ms", func() { ui.TextInput(c, &p.timeoutMs).Width(84) })
+			labeled(c, "并发", func() { ui.TextInput(c, &p.concurrency).Width(70) })
 			ui.Checkbox(c, &p.usePing, "ICMP ping")
 			if ui.Button(c, "填入本机网段").Clicked() {
 				if cs := probe.LocalCIDRs(); len(cs) > 0 {
@@ -247,7 +247,7 @@ func (p *probePage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.pingHost).Label("Ping 目标").Width(170)
+			labeled(c, "Ping 目标", func() { ui.TextInput(c, &p.pingHost).Width(170) })
 			if ui.Button(c, "Ping").Clicked() {
 				p.doPing(a)
 			}
@@ -258,8 +258,8 @@ func (p *probePage) view(c *ui.Context, a *App) {
 
 			ui.Divider(c).Width(1).Height(28)
 
-			ui.TextInput(c, &p.telHost).Label("Telnet 主机").Width(170)
-			ui.TextInput(c, &p.telPort).Label("端口").Width(70)
+			labeled(c, "Telnet 主机", func() { ui.TextInput(c, &p.telHost).Width(170) })
+			labeled(c, "端口", func() { ui.TextInput(c, &p.telPort).Width(70) })
 			if ui.Button(c, "Telnet 检测").Clicked() {
 				p.doTelnet(a)
 			}

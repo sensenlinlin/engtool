@@ -30,10 +30,10 @@ type Slave struct {
 	commonAddr uint16
 	OnLog      func(dir, text string)
 
-	mu     sync.RWMutex
-	points []Point
-	conns  map[*slaveConn]struct{}
-	closed bool
+	mu       sync.RWMutex
+	points   []Point
+	conns    map[*slaveConn]struct{}
+	closed   bool
 	acceptWg sync.WaitGroup
 	connWg   sync.WaitGroup
 

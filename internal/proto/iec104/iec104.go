@@ -27,31 +27,31 @@ const (
 
 // Type identification values supported here.
 const (
-	TypeSinglePoint byte = 1  // M_SP_NA_1
-	TypeDoublePoint byte = 3  // M_DP_NA_1
-	TypeNormalized  byte = 9  // M_ME_NA_1
-	TypeScaled      byte = 11 // M_ME_NB_1
-	TypeShortFloat  byte = 13 // M_ME_NC_1
-	TypeSingleCmd   byte = 45 // C_SC_NA_1
+	TypeSinglePoint byte = 1   // M_SP_NA_1
+	TypeDoublePoint byte = 3   // M_DP_NA_1
+	TypeNormalized  byte = 9   // M_ME_NA_1
+	TypeScaled      byte = 11  // M_ME_NB_1
+	TypeShortFloat  byte = 13  // M_ME_NC_1
+	TypeSingleCmd   byte = 45  // C_SC_NA_1
 	TypeInterrogate byte = 100 // C_IC_NA_1
 )
 
 // Cause of transmission values.
 const (
-	CotSpont     byte = 3
-	CotAct       byte = 6
-	CotActCon    byte = 7
-	CotActTerm   byte = 10
-	CotInrogen   byte = 20
+	CotSpont       byte = 3
+	CotAct         byte = 6
+	CotActCon      byte = 7
+	CotActTerm     byte = 10
+	CotInrogen     byte = 20
 	CotUnknownType byte = 44
 )
 
 // QDS quality bits carried in the high nibble of a quality byte.
 const (
-	QualityInvalid       byte = 0x80
-	QualityNotTopical    byte = 0x40
-	QualitySubstituted   byte = 0x20
-	QualityBlocked       byte = 0x10
+	QualityInvalid     byte = 0x80
+	QualityNotTopical  byte = 0x40
+	QualitySubstituted byte = 0x20
+	QualityBlocked     byte = 0x10
 )
 
 // TypeName returns a readable name for a type identification.

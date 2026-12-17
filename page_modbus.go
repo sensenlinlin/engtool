@@ -325,15 +325,15 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			if p.mode == "rtu" {
-				ui.TextInput(c, &p.portName).Label("串口").Placeholder("COM3").Width(110)
-				ui.Select(c, &p.baud, baudChoices).Label("波特率")
-				ui.Select(c, &p.dataBits, []string{"8", "7", "6", "5"}).Label("数据位")
-				ui.Select(c, &p.parity, []string{"无", "奇", "偶"}).Label("校验")
-				ui.Select(c, &p.stopBits, []string{"1", "2"}).Label("停止位")
+				labeled(c, "串口", func() { ui.TextInput(c, &p.portName).Placeholder("COM3").Width(110) })
+				labeled(c, "波特率", func() { ui.Select(c, &p.baud, baudChoices) })
+				labeled(c, "数据位", func() { ui.Select(c, &p.dataBits, []string{"8", "7", "6", "5"}) })
+				labeled(c, "校验", func() { ui.Select(c, &p.parity, []string{"无", "奇", "偶"}) })
+				labeled(c, "停止位", func() { ui.Select(c, &p.stopBits, []string{"1", "2"}) })
 			} else {
-				ui.TextInput(c, &p.tcpAddr).Label("目标地址").Placeholder("127.0.0.1:502").Width(190)
+				labeled(c, "目标地址", func() { ui.TextInput(c, &p.tcpAddr).Placeholder("127.0.0.1:502").Width(190) })
 			}
-			ui.TextInput(c, &p.unit).Label("从站地址").Width(80)
+			labeled(c, "从站地址", func() { ui.TextInput(c, &p.unit).Width(80) })
 			if p.current() != nil {
 				if ui.Button(c, "断开").Clicked() {
 					p.disconnect(a)
@@ -358,16 +358,16 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Select(c, &p.fcChoice, modbusReadChoices).Label("功能码")
-			ui.TextInput(c, &p.startAddr).Label("起始地址").Width(90)
-			ui.TextInput(c, &p.quantity).Label("数量").Width(70)
+			labeled(c, "功能码", func() { ui.Select(c, &p.fcChoice, modbusReadChoices) })
+			labeled(c, "起始地址", func() { ui.TextInput(c, &p.startAddr).Width(90) })
+			labeled(c, "数量", func() { ui.TextInput(c, &p.quantity).Width(70) })
 			if ui.PrimaryButton(c, "读取").Clicked() {
 				p.read(a)
 			}
 		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.writeAddr).Label("写入地址").Width(90)
-			ui.TextInput(c, &p.writeValue).Label("写入值 (0~65535 或 0x)").Width(160)
+			labeled(c, "写入地址", func() { ui.TextInput(c, &p.writeAddr).Width(90) })
+			labeled(c, "写入值 (0~65535 或 0x)", func() { ui.TextInput(c, &p.writeValue).Width(170) })
 			if ui.Button(c, "写单寄存器 (06)").Clicked() {
 				p.writeRegister(a)
 			}
@@ -638,17 +638,17 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Segmented(c, &p.mode, "Modbus TCP", "Modbus RTU").Label("从站类型")
+			labeled(c, "从站类型", func() { ui.Segmented(c, &p.mode, "Modbus TCP", "Modbus RTU") })
 			if p.mode == 0 {
-				ui.TextInput(c, &p.addr).Label("监听地址").Placeholder("0.0.0.0:502").Width(190)
+				labeled(c, "监听地址", func() { ui.TextInput(c, &p.addr).Placeholder("0.0.0.0:502").Width(190) })
 			} else {
-				ui.TextInput(c, &p.portName).Label("串口").Placeholder("COM3").Width(110)
-				ui.Select(c, &p.baud, baudChoices).Label("波特率")
-				ui.Select(c, &p.dataBits, []string{"8", "7", "6", "5"}).Label("数据位")
-				ui.Select(c, &p.parity, []string{"无", "奇", "偶"}).Label("校验")
-				ui.Select(c, &p.stopBits, []string{"1", "2"}).Label("停止位")
+				labeled(c, "串口", func() { ui.TextInput(c, &p.portName).Placeholder("COM3").Width(110) })
+				labeled(c, "波特率", func() { ui.Select(c, &p.baud, baudChoices) })
+				labeled(c, "数据位", func() { ui.Select(c, &p.dataBits, []string{"8", "7", "6", "5"}) })
+				labeled(c, "校验", func() { ui.Select(c, &p.parity, []string{"无", "奇", "偶"}) })
+				labeled(c, "停止位", func() { ui.Select(c, &p.stopBits, []string{"1", "2"}) })
 			}
-			ui.TextInput(c, &p.unit).Label("从站地址").Width(80)
+			labeled(c, "从站地址", func() { ui.TextInput(c, &p.unit).Width(80) })
 			if p.running() {
 				if ui.Button(c, "停止从站").Clicked() {
 					p.stop(a)
@@ -669,8 +669,8 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.writeAddr).Label("修改地址").Width(90)
-			ui.TextInput(c, &p.writeValue).Label("值 (0~65535 或 0x)").Width(150)
+			labeled(c, "修改地址", func() { ui.TextInput(c, &p.writeAddr).Width(90) })
+			labeled(c, "值 (0~65535 或 0x)", func() { ui.TextInput(c, &p.writeValue).Width(160) })
 			if ui.Button(c, "写保持寄存器").Clicked() {
 				p.writeHolding(a)
 			}
@@ -688,7 +688,7 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 
 	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Segmented(c, &p.area, "线圈", "离散输入", "保持寄存器", "输入寄存器").Label("模拟数据区")
+			labeled(c, "模拟数据区", func() { ui.Segmented(c, &p.area, "线圈", "离散输入", "保持寄存器", "输入寄存器") })
 			hint(c, fmt.Sprintf("共 %d 个点，地址 0~%d", n, n-1))
 		})
 		ui.List(c, nil, n, func(i int) {

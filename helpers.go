@@ -43,6 +43,16 @@ func pageTitle(c *ui.Context, title, subtitle string) {
 	})
 }
 
+// labeled puts a small caption above a control. MyGo's own Label is the
+// accessible name and is not painted, so form rows use this for visible
+// captions.
+func labeled(c *ui.Context, caption string, fn func()) {
+	ui.Column(c).Gap(2).AlignItems(ui.Start).Children(func() {
+		ui.Text(c, caption).FontSize(11).TextColor(c.Theme().TextMuted)
+		fn()
+	})
+}
+
 // logPanel shows monospaced, selectable log rows in a growing panel.
 func logPanel(c *ui.Context, lines []string, st *ui.ListState, emptyHint string) {
 	t := c.Theme()

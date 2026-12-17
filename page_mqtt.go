@@ -46,17 +46,17 @@ func pushLog(logs *[]string, line string, max int) {
 type mqttClientPage struct {
 	app *App
 
-	broker    string
-	clientID  string
-	username  string
-	password  string
-	subTopic  string
-	subQoS    string
-	pubTopic  string
+	broker     string
+	clientID   string
+	username   string
+	password   string
+	subTopic   string
+	subQoS     string
+	pubTopic   string
 	pubPayload string
-	pubMode   int // 0 ASCII, 1 HEX
-	pubQoS    string
-	retain    bool
+	pubMode    int // 0 ASCII, 1 HEX
+	pubQoS     string
+	retain     bool
 
 	client *mqttx.Client
 
@@ -70,13 +70,13 @@ type mqttClientPage struct {
 
 func newMQTTClientPage(a *App) *mqttClientPage {
 	p := &mqttClientPage{
-		app:       a,
-		broker:    "tcp://127.0.0.1:1883",
-		clientID:  "engtool-client",
-		subTopic:  "bench/#",
-		subQoS:    "0",
-		pubTopic:  "bench/test",
-		pubQoS:    "0",
+		app:        a,
+		broker:     "tcp://127.0.0.1:1883",
+		clientID:   "engtool-client",
+		subTopic:   "bench/#",
+		subQoS:     "0",
+		pubTopic:   "bench/test",
+		pubQoS:     "0",
 		pubPayload: "hello",
 	}
 	p.msgState.FollowEnd = true
@@ -114,10 +114,10 @@ func (p *mqttClientPage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.broker).Label("Broker 地址").Placeholder("tcp://127.0.0.1:1883").Width(230)
-			ui.TextInput(c, &p.clientID).Label("Client ID").Width(160)
-			ui.TextInput(c, &p.username).Label("用户名（可选）").Width(120)
-			ui.TextInput(c, &p.password).Label("密码（可选）").Width(120)
+			labeled(c, "Broker 地址", func() { ui.TextInput(c, &p.broker).Placeholder("tcp://127.0.0.1:1883").Width(230) })
+			labeled(c, "Client ID", func() { ui.TextInput(c, &p.clientID).Width(160) })
+			labeled(c, "用户名（可选）", func() { ui.TextInput(c, &p.username).Width(120) })
+			labeled(c, "密码（可选）", func() { ui.TextInput(c, &p.password).Width(120) })
 			if p.client.Connected() {
 				if ui.Button(c, "断开").Clicked() {
 					p.client.Disconnect()
@@ -135,8 +135,8 @@ func (p *mqttClientPage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.subTopic).Label("订阅主题").Placeholder("bench/#").Width(190)
-			ui.Select(c, &p.subQoS, []string{"0", "1", "2"}).Label("QoS")
+			labeled(c, "订阅主题", func() { ui.TextInput(c, &p.subTopic).Placeholder("bench/#").Width(190) })
+			labeled(c, "QoS", func() { ui.Select(c, &p.subQoS, []string{"0", "1", "2"}) })
 			if ui.Button(c, "订阅").Clicked() {
 				qos, _ := strconv.Atoi(p.subQoS)
 				if err := p.client.Subscribe(strings.TrimSpace(p.subTopic), byte(qos)); err != nil {
@@ -147,11 +147,11 @@ func (p *mqttClientPage) view(c *ui.Context, a *App) {
 			}
 		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.pubTopic).Label("发布主题").Placeholder("bench/test").Width(190)
-			ui.Select(c, &p.pubQoS, []string{"0", "1", "2"}).Label("QoS")
+			labeled(c, "发布主题", func() { ui.TextInput(c, &p.pubTopic).Placeholder("bench/test").Width(190) })
+			labeled(c, "QoS", func() { ui.Select(c, &p.pubQoS, []string{"0", "1", "2"}) })
 			ui.Checkbox(c, &p.retain, "保留消息")
-			ui.Segmented(c, &p.pubMode, "ASCII", "HEX").Label("内容格式")
-			ui.TextInput(c, &p.pubPayload).Label("发布内容").Width(260)
+			labeled(c, "内容格式", func() { ui.Segmented(c, &p.pubMode, "ASCII", "HEX") })
+			labeled(c, "发布内容", func() { ui.TextInput(c, &p.pubPayload).Width(260) })
 			if ui.PrimaryButton(c, "发布").Clicked() {
 				p.publish(a)
 			}
@@ -252,7 +252,7 @@ func (p *mqttBrokerPage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.port).Label("监听端口").Placeholder("1883").Width(100)
+			labeled(c, "监听端口", func() { ui.TextInput(c, &p.port).Placeholder("1883").Width(100) })
 			running := p.broker.Running()
 			if running {
 				if ui.Button(c, "停止 Broker").Clicked() {

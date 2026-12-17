@@ -52,12 +52,12 @@ type terminalPage struct {
 	lastErr     string
 
 	// runtime (guarded by mu)
-	mu       sync.Mutex
-	sess     *session.Session
-	srv      *link.TCPServer
-	clients  []link.ClientInfo
+	mu        sync.Mutex
+	sess      *session.Session
+	srv       *link.TCPServer
+	clients   []link.ClientInfo
 	timedStop chan struct{}
-	srvLog   *logRing
+	srvLog    *logRing
 
 	// view caches
 	log      termLog
@@ -563,19 +563,19 @@ func (p *terminalPage) view(c *ui.Context, a *App) {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			switch p.kind {
 			case "serial":
-				ui.TextInput(c, &p.portName).Label("串口").Placeholder("COM3").Width(110)
-				ui.Select(c, &p.baud, baudChoices).Label("波特率")
-				ui.Select(c, &p.dataBits, []string{"8", "7", "6", "5"}).Label("数据位")
-				ui.Select(c, &p.parity, []string{"无", "奇", "偶"}).Label("校验")
-				ui.Select(c, &p.stopBits, []string{"1", "2"}).Label("停止位")
+				labeled(c, "串口", func() { ui.TextInput(c, &p.portName).Placeholder("COM3").Width(110) })
+				labeled(c, "波特率", func() { ui.Select(c, &p.baud, baudChoices) })
+				labeled(c, "数据位", func() { ui.Select(c, &p.dataBits, []string{"8", "7", "6", "5"}) })
+				labeled(c, "校验", func() { ui.Select(c, &p.parity, []string{"无", "奇", "偶"}) })
+				labeled(c, "停止位", func() { ui.Select(c, &p.stopBits, []string{"1", "2"}) })
 			case "tcpclient":
-				ui.TextInput(c, &p.host).Label("主机").Placeholder("127.0.0.1").Width(180)
-				ui.TextInput(c, &p.port).Label("端口").Width(90)
+				labeled(c, "主机", func() { ui.TextInput(c, &p.host).Placeholder("127.0.0.1").Width(180) })
+				labeled(c, "端口", func() { ui.TextInput(c, &p.port).Width(90) })
 			case "tcpserver":
-				ui.TextInput(c, &p.listen).Label("监听地址").Placeholder("0.0.0.0:9000").Width(190)
+				labeled(c, "监听地址", func() { ui.TextInput(c, &p.listen).Placeholder("0.0.0.0:9000").Width(190) })
 			case "udp":
-				ui.TextInput(c, &p.udpLocal).Label("本地绑定").Placeholder("0.0.0.0:9000").Width(180)
-				ui.TextInput(c, &p.udpRemote).Label("远端地址（可留空）").Placeholder("127.0.0.1:9000").Width(200)
+				labeled(c, "本地绑定", func() { ui.TextInput(c, &p.udpLocal).Placeholder("0.0.0.0:9000").Width(180) })
+				labeled(c, "远端地址（可留空）", func() { ui.TextInput(c, &p.udpRemote).Placeholder("127.0.0.1:9000").Width(200) })
 			}
 			if p.kind != "tcpserver" {
 				ui.Checkbox(c, &p.autoReconnect, "断线自动重连")
@@ -616,14 +616,14 @@ func (p *terminalPage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Segmented(c, &p.inputMode, "ASCII", "HEX").Label("发送格式")
-			ui.Segmented(c, &p.displayMode, "ASCII", "HEX", "双显").Label("显示格式")
+			labeled(c, "发送格式", func() { ui.Segmented(c, &p.inputMode, "ASCII", "HEX") })
+			labeled(c, "显示格式", func() { ui.Segmented(c, &p.displayMode, "ASCII", "HEX", "双显") })
 			if ui.Checkbox(c, &p.timedOn, "定时发送").Changed() {
 				p.syncTimed(a)
 			}
-			ui.TextInput(c, &p.timedMs).Label("周期 ms").Width(90)
+			labeled(c, "周期 ms", func() { ui.TextInput(c, &p.timedMs).Width(90) })
 			if p.kind == "tcpserver" {
-				ui.TextInput(c, &p.clientID).Label("目标客户端(0=全部)").Width(96)
+				labeled(c, "目标客户端(0=全部)", func() { ui.TextInput(c, &p.clientID).Width(100) })
 			}
 			if ui.Checkbox(c, &p.recording, "接收存盘").Changed() {
 				p.syncRecord(a)

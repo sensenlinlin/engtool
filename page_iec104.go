@@ -19,10 +19,10 @@ import (
 type iecMasterPage struct {
 	app *App
 
-	addr   string
-	ca     string
-	cmdIOA string
-	cmdOn  bool
+	addr    string
+	ca      string
+	cmdIOA  string
+	cmdOn   bool
 	dialing bool
 
 	mu       sync.Mutex
@@ -191,8 +191,8 @@ func (p *iecMasterPage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.addr).Label("从站地址").Placeholder("127.0.0.1:2404").Width(190)
-			ui.TextInput(c, &p.ca).Label("公共地址 CA").Width(80)
+			labeled(c, "从站地址", func() { ui.TextInput(c, &p.addr).Placeholder("127.0.0.1:2404").Width(190) })
+			labeled(c, "公共地址 CA", func() { ui.TextInput(c, &p.ca).Width(80) })
 			if m != nil {
 				if ui.Button(c, "断开").Clicked() {
 					p.disconnect(a)
@@ -219,7 +219,7 @@ func (p *iecMasterPage) view(c *ui.Context, a *App) {
 		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "单点遥控 (C_SC_NA_1):").FontSize(12).TextColor(t.TextMuted)
-			ui.TextInput(c, &p.cmdIOA).Label("遥信 IOA").Width(90)
+			labeled(c, "遥信 IOA", func() { ui.TextInput(c, &p.cmdIOA).Width(90) })
 			ui.Checkbox(c, &p.cmdOn, "合 (1)")
 			if ui.Button(c, "发送遥控").Clicked() {
 				p.command(a)
@@ -446,9 +446,9 @@ func (p *iecSlavePage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &p.addr).Label("监听地址").Placeholder("0.0.0.0:2404").Width(180)
-			ui.TextInput(c, &p.ca).Label("公共地址 CA").Width(80)
-			ui.TextInput(c, &p.intervalMs).Label("上送周期 ms").Width(100)
+			labeled(c, "监听地址", func() { ui.TextInput(c, &p.addr).Placeholder("0.0.0.0:2404").Width(180) })
+			labeled(c, "公共地址 CA", func() { ui.TextInput(c, &p.ca).Width(80) })
+			labeled(c, "上送周期 ms", func() { ui.TextInput(c, &p.intervalMs).Width(100) })
 			if ui.Checkbox(c, &p.autoPush, "周期上送（遥测 +1.0）").Changed() {
 				p.syncPush(a)
 			}

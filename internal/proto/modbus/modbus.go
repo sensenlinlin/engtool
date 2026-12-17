@@ -22,9 +22,9 @@ const (
 
 // Exception codes.
 const (
-	ExcIllegalFunction    byte = 0x01
-	ExcIllegalDataAddress byte = 0x02
-	ExcIllegalDataValue   byte = 0x03
+	ExcIllegalFunction     byte = 0x01
+	ExcIllegalDataAddress  byte = 0x02
+	ExcIllegalDataValue    byte = 0x03
 	ExcServerDeviceFailure byte = 0x04
 )
 
