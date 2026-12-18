@@ -1,5 +1,14 @@
 # 更新日志
 
+## v0.2.1（2026-12-18）
+
+### 打包优化
+
+- **Linux 包去掉 WebKitGTK 依赖**：`mygo.json` 增加 `"linux": { "webview": false }`（EngTool 为 MyGo Native UI，不加载网页）。重新构建后 `engtool_0.2.1_amd64.deb` 的 `Depends` 只保留 GTK（不再带 `libwebkit2gtk-4.1-0`），RPM 与 PKGBUILD 同样只依赖 GTK，`install.sh` 与 `mygo doctor` 也不再检查 WebKitGTK。
+- **三平台重新构建**：Windows（安装包 / 便携 exe / 便携 zip）、macOS 通用 `EngTool-0.2.1-darwin-universal.zip`、Linux（`engtool-0.2.1-linux-amd64.tar.gz`、`engtool_0.2.1_amd64.deb`、`engtool-0.2.1-1.x86_64.rpm`）同步发布 `v0.2.1`；功能与界面同 v0.2.0。
+
+---
+
 ## v0.2.0（2026-12-18）
 
 ### 界面质感升级

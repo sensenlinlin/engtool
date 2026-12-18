@@ -98,6 +98,7 @@ go vet ./...
 ## 发布
 
 - 版本号见 `mygo.json`；`go tool mygo build` 产出当前平台产物，`-platform windows/amd64,darwin/universal,linux/amd64` 一次产出三平台：Windows（exe / 安装包 / 便携 zip）、macOS 通用 `EngTool.app`（打包为 zip）、Linux（tar.gz / deb / rpm）。
+- `mygo.json` 设 `"linux": { "webview": false }`（纯 Native UI，不显示网页），Linux 的 deb / rpm / PKGBUILD 仅依赖 GTK，不再依赖 WebKitGTK；Windows 安装包为 MyGo 默认的用户级 NSIS 安装（`%LOCALAPPDATA%\Programs\EngTool`，免 UAC）。
 - 发版同步更新 `wiki/Changelog.md`、`README.md`、`README.en.md` 与 `docs/`；在 AtomGit / Gitee / GitHub 三个仓库发布 Release 并上传同一批附件（三个平台均可查看与提 Issue）。
 - 界面截图由 `ENGTOOL_PREVIEW_FILLED=<目录> go test -run TestRenderFilledPreviews .` 无窗口渲染（带示例数据），按 `01-probe.png` … `06-simulator.png` 保存到 `docs/screenshots/` 并由 README 引用。
 

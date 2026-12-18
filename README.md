@@ -4,9 +4,9 @@
 
 三个平台都可以查看代码、下载 Release、提交问题：
 
-- **AtomGit**：<https://atomgit.com/sensenlin91/engtool>（Release：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.0>）
-- **Gitee**：<https://gitee.com/sensenlin/engtool>（Release：<https://gitee.com/sensenlin/engtool/releases/tag/v0.2.0>）
-- **GitHub**：<https://github.com/sensenlinlin/engtool>（Release：<https://github.com/sensenlinlin/engtool/releases/tag/v0.2.0>）
+- **AtomGit**：<https://atomgit.com/sensenlin91/engtool>（Release：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.1>）
+- **Gitee**：<https://gitee.com/sensenlin/engtool>（Release：<https://gitee.com/sensenlin/engtool/releases/tag/v0.2.1>）
+- **GitHub**：<https://github.com/sensenlinlin/engtool>（Release：<https://github.com/sensenlinlin/engtool/releases/tag/v0.2.1>）
 
 > 问题反馈：在任一平台的 Issues 提交即可（附版本、页面、复现步骤与日志）；维护者每天 09:30 定时查看三个平台的 Issue 并修复，修复后同步更新代码、文档与 Wiki。
 
@@ -41,17 +41,17 @@
 
 ## 下载安装
 
-三平台同步发布 `v0.2.0`，附件一致：
+三平台同步发布 `v0.2.1`，附件一致：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows | `engtool-setup-0.2.0-amd64.exe` | 安装版（推荐，约 5 MB） |
+| Windows | `engtool-setup-0.2.1-amd64.exe` | 安装版（推荐，约 5 MB） |
 | | `EngTool.exe` | 便携版，双击即用（约 15 MB，无运行时依赖） |
-| | `EngTool-v0.2.0-windows-amd64-portable.zip` | 便携版 + 安装包 + README 打包 |
-| macOS | `EngTool-0.2.0-darwin-universal.zip` | 通用版 `.app`（Apple Silicon + Intel，macOS 12+）。未签名/未公证：首次需右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
-| Linux | `engtool-0.2.0-linux-amd64.tar.gz` | 可执行文件 + 桌面入口，解压即可运行（`./engtool`） |
-| | `engtool_0.2.0_amd64.deb` | Debian / Ubuntu 安装包（`sudo dpkg -i`） |
-| | `engtool-0.2.0-1.x86_64.rpm` | Fedora / RHEL 系安装包（`sudo rpm -i`） |
+| | `EngTool-v0.2.1-windows-amd64-portable.zip` | 便携版 + 安装包 + README 打包 |
+| macOS | `EngTool-0.2.1-darwin-universal.zip` | 通用版 `.app`（Apple Silicon + Intel，macOS 12+）。未签名/未公证：首次需右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
+| Linux | `engtool-0.2.1-linux-amd64.tar.gz` | 可执行文件 + 桌面入口，解压即可运行（`./engtool`） |
+| | `engtool_0.2.1_amd64.deb` | Debian / Ubuntu 安装包（`sudo dpkg -i`） |
+| | `engtool-0.2.1-1.x86_64.rpm` | Fedora / RHEL 系安装包（`sudo rpm -i`） |
 
 - 下载地址：上述三个平台的 Release 页任选其一。
 - 校验：每个 Release 页列出 SHA-256；Windows 可用 `Get-FileHash <文件> -Algorithm SHA256` 或 `certutil -hashfile <文件> SHA256`，Linux/macOS 用 `sha256sum`。

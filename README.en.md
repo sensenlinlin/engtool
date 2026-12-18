@@ -4,9 +4,9 @@ A desktop toolbox for field commissioning: LAN scanning, ping, telnet, raw seria
 
 The project is mirrored on three code hosts — view the code, download releases and open issues on any of them:
 
-- **AtomGit**: <https://atomgit.com/sensenlin91/engtool> (releases: <https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.0>)
-- **Gitee**: <https://gitee.com/sensenlin/engtool> (releases: <https://gitee.com/sensenlin/engtool/releases/tag/v0.2.0>)
-- **GitHub**: <https://github.com/sensenlinlin/engtool> (releases: <https://github.com/sensenlinlin/engtool/releases/tag/v0.2.0>)
+- **AtomGit**: <https://atomgit.com/sensenlin91/engtool> (releases: <https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.1>)
+- **Gitee**: <https://gitee.com/sensenlin/engtool> (releases: <https://gitee.com/sensenlin/engtool/releases/tag/v0.2.1>)
+- **GitHub**: <https://github.com/sensenlinlin/engtool> (releases: <https://github.com/sensenlinlin/engtool/releases/tag/v0.2.1>)
 
 > Feedback: open an issue on any of the three platforms (include version, page, reproduction steps and logs). Issues are checked and fixed daily at 09:30 (UTC+8), with code, docs and Wiki kept in sync.
 
@@ -41,17 +41,17 @@ The project is mirrored on three code hosts — view the code, download releases
 
 ## Download & Install
 
-Release `v0.2.0` is published on all three hosts with the same assets:
+Release `v0.2.1` is published on all three hosts with the same assets:
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows | `engtool-setup-0.2.0-amd64.exe` | Installer (recommended, ~5 MB) |
+| Windows | `engtool-setup-0.2.1-amd64.exe` | Installer (recommended, ~5 MB) |
 | | `EngTool.exe` | Portable single executable (~15 MB, no runtime dependencies) |
-| | `EngTool-v0.2.0-windows-amd64-portable.zip` | Portable exe + installer + READMEs |
-| macOS | `EngTool-0.2.0-darwin-universal.zip` | Universal `.app` (Apple Silicon + Intel, macOS 12+). Unsigned / unnotarized: right-click → Open on first launch, or run `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
-| Linux | `engtool-0.2.0-linux-amd64.tar.gz` | Executable + desktop entry; extract and run `./engtool` |
-| | `engtool_0.2.0_amd64.deb` | Debian / Ubuntu package (`sudo dpkg -i`) |
-| | `engtool-0.2.0-1.x86_64.rpm` | Fedora / RHEL package (`sudo rpm -i`) |
+| | `EngTool-v0.2.1-windows-amd64-portable.zip` | Portable exe + installer + READMEs |
+| macOS | `EngTool-0.2.1-darwin-universal.zip` | Universal `.app` (Apple Silicon + Intel, macOS 12+). Unsigned / unnotarized: right-click → Open on first launch, or run `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
+| Linux | `engtool-0.2.1-linux-amd64.tar.gz` | Executable + desktop entry; extract and run `./engtool` |
+| | `engtool_0.2.1_amd64.deb` | Debian / Ubuntu package (`sudo dpkg -i`) |
+| | `engtool-0.2.1-1.x86_64.rpm` | Fedora / RHEL package (`sudo rpm -i`) |
 
 - Download from the releases page of any of the three hosts above.
 - Verify with the SHA-256 listed on each release page (`sha256sum` on Linux/macOS, `Get-FileHash` / `certutil -hashfile` on Windows).
