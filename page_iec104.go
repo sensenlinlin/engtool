@@ -193,20 +193,26 @@ func (p *iecMasterPage) view(c *ui.Context, a *App) {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "从站地址", func() { ui.TextInput(c, &p.addr).Placeholder("127.0.0.1:2404").Width(190) })
 			labeled(c, "公共地址 CA", func() { ui.TextInput(c, &p.ca).Width(80) })
+			action(c, func() {
+				if m != nil {
+					if ui.Button(c, "断开").Clicked() {
+						p.disconnect(a)
+					}
+				} else if ui.PrimaryButton(c, "连接").Clicked() {
+					p.connect(a)
+				}
+			})
 			if m != nil {
-				if ui.Button(c, "断开").Clicked() {
-					p.disconnect(a)
-				}
-			} else if ui.PrimaryButton(c, "连接").Clicked() {
-				p.connect(a)
-			}
-			if m != nil {
-				if ui.PrimaryButton(c, "总召唤").Clicked() {
-					p.interrogate(a)
-				}
-				if ui.Button(c, "测试帧 TESTFR").Clicked() {
-					p.testFrame(a)
-				}
+				action(c, func() {
+					if ui.PrimaryButton(c, "总召唤").Clicked() {
+						p.interrogate(a)
+					}
+				})
+				action(c, func() {
+					if ui.Button(c, "测试帧 TESTFR").Clicked() {
+						p.testFrame(a)
+					}
+				})
 				ui.Text(c, "已连接 "+m.Addr()).FontSize(13).TextColor(t.Success)
 			} else if dialing {
 				ui.Text(c, "连接中…").FontSize(13).TextColor(t.Warning)
@@ -218,12 +224,14 @@ func (p *iecMasterPage) view(c *ui.Context, a *App) {
 			}
 		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "单点遥控 (C_SC_NA_1):").FontSize(12).TextColor(t.TextMuted)
+			labeled(c, "单点遥控", func() { ui.Text(c, "C_SC_NA_1").FontSize(12).TextColor(t.TextMuted) })
 			labeled(c, "遥信 IOA", func() { ui.TextInput(c, &p.cmdIOA).Width(90) })
-			ui.Checkbox(c, &p.cmdOn, "合 (1)")
-			if ui.Button(c, "发送遥控").Clicked() {
-				p.command(a)
-			}
+			action(c, func() { ui.Checkbox(c, &p.cmdOn, "合 (1)") })
+			action(c, func() {
+				if ui.Button(c, "发送遥控").Clicked() {
+					p.command(a)
+				}
+			})
 			hint(c, "遥控选择位固定为 0（直接执行）；从站应在确认帧中回显并更新对应遥信点。")
 		})
 	})
@@ -449,21 +457,29 @@ func (p *iecSlavePage) view(c *ui.Context, a *App) {
 			labeled(c, "监听地址", func() { ui.TextInput(c, &p.addr).Placeholder("0.0.0.0:2404").Width(180) })
 			labeled(c, "公共地址 CA", func() { ui.TextInput(c, &p.ca).Width(80) })
 			labeled(c, "上送周期 ms", func() { ui.TextInput(c, &p.intervalMs).Width(100) })
-			if ui.Checkbox(c, &p.autoPush, "周期上送（遥测 +1.0）").Changed() {
-				p.syncPush(a)
-			}
+			action(c, func() {
+				if ui.Checkbox(c, &p.autoPush, "周期上送（遥测 +1.0）").Changed() {
+					p.syncPush(a)
+				}
+			})
 			if slave != nil {
-				if ui.Button(c, "停止从站").Clicked() {
-					p.stop(a)
-				}
-				if ui.PrimaryButton(c, "立即上送一次").Clicked() {
-					p.broadcastNow(a)
-				}
+				action(c, func() {
+					if ui.Button(c, "停止从站").Clicked() {
+						p.stop(a)
+					}
+				})
+				action(c, func() {
+					if ui.PrimaryButton(c, "立即上送一次").Clicked() {
+						p.broadcastNow(a)
+					}
+				})
 				ui.Text(c, fmt.Sprintf("运行中 %s · 主站 %d 个", slave.Addr(), slave.Connected())).FontSize(13).TextColor(t.Success)
 			} else {
-				if ui.PrimaryButton(c, "启动从站").Clicked() {
-					p.start(a)
-				}
+				action(c, func() {
+					if ui.PrimaryButton(c, "启动从站").Clicked() {
+						p.start(a)
+					}
+				})
 				ui.Text(c, "未启动").FontSize(13).TextColor(t.TextMuted)
 			}
 			if p.lastErr != "" {

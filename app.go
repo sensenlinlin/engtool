@@ -72,7 +72,7 @@ func (a *App) startTicker() {
 }
 
 func (a *App) view(c *ui.Context) {
-	ui.Row(c).Fill().Children(func() {
+	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		ui.Sidebar(c, &a.page, func() {
 			ui.SidebarSection(c, "网络探测", nil, func() {
 				ui.SidebarItem(c, "probe", nil, "扫描 · ping · telnet")

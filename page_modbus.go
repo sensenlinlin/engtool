@@ -334,13 +334,15 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 				labeled(c, "目标地址", func() { ui.TextInput(c, &p.tcpAddr).Placeholder("127.0.0.1:502").Width(190) })
 			}
 			labeled(c, "从站地址", func() { ui.TextInput(c, &p.unit).Width(80) })
-			if p.current() != nil {
-				if ui.Button(c, "断开").Clicked() {
-					p.disconnect(a)
+			action(c, func() {
+				if p.current() != nil {
+					if ui.Button(c, "断开").Clicked() {
+						p.disconnect(a)
+					}
+				} else if ui.PrimaryButton(c, "连接").Clicked() {
+					p.connect(a)
 				}
-			} else if ui.PrimaryButton(c, "连接").Clicked() {
-				p.connect(a)
-			}
+			})
 			p.mu.Lock()
 			m := p.master
 			lastErr := p.lastErr
@@ -361,20 +363,26 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 			labeled(c, "功能码", func() { ui.Select(c, &p.fcChoice, modbusReadChoices) })
 			labeled(c, "起始地址", func() { ui.TextInput(c, &p.startAddr).Width(90) })
 			labeled(c, "数量", func() { ui.TextInput(c, &p.quantity).Width(70) })
-			if ui.PrimaryButton(c, "读取").Clicked() {
-				p.read(a)
-			}
+			action(c, func() {
+				if ui.PrimaryButton(c, "读取").Clicked() {
+					p.read(a)
+				}
+			})
 		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "写入地址", func() { ui.TextInput(c, &p.writeAddr).Width(90) })
 			labeled(c, "写入值 (0~65535 或 0x)", func() { ui.TextInput(c, &p.writeValue).Width(170) })
-			if ui.Button(c, "写单寄存器 (06)").Clicked() {
-				p.writeRegister(a)
-			}
-			ui.Checkbox(c, &p.coilOn, "线圈合 (ON)")
-			if ui.Button(c, "写单线圈 (05)").Clicked() {
-				p.writeCoil(a)
-			}
+			action(c, func() {
+				if ui.Button(c, "写单寄存器 (06)").Clicked() {
+					p.writeRegister(a)
+				}
+			})
+			action(c, func() { ui.Checkbox(c, &p.coilOn, "线圈合 (ON)") })
+			action(c, func() {
+				if ui.Button(c, "写单线圈 (05)").Clicked() {
+					p.writeCoil(a)
+				}
+			})
 		})
 	})
 
@@ -649,15 +657,20 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 				labeled(c, "停止位", func() { ui.Select(c, &p.stopBits, []string{"1", "2"}) })
 			}
 			labeled(c, "从站地址", func() { ui.TextInput(c, &p.unit).Width(80) })
-			if p.running() {
-				if ui.Button(c, "停止从站").Clicked() {
-					p.stop(a)
+			action(c, func() {
+				if p.running() {
+					if ui.Button(c, "停止从站").Clicked() {
+						p.stop(a)
+					}
+				} else {
+					if ui.PrimaryButton(c, "启动从站").Clicked() {
+						p.start(a)
+					}
 				}
+			})
+			if p.running() {
 				ui.Text(c, "运行中").FontSize(13).TextColor(t.Success)
 			} else {
-				if ui.PrimaryButton(c, "启动从站").Clicked() {
-					p.start(a)
-				}
 				ui.Text(c, "未启动").FontSize(13).TextColor(t.TextMuted)
 			}
 			if p.lastErr != "" {
@@ -671,15 +684,21 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "修改地址", func() { ui.TextInput(c, &p.writeAddr).Width(90) })
 			labeled(c, "值 (0~65535 或 0x)", func() { ui.TextInput(c, &p.writeValue).Width(160) })
-			if ui.Button(c, "写保持寄存器").Clicked() {
-				p.writeHolding(a)
-			}
-			if ui.Button(c, "写线圈 (值非 0 = 合)").Clicked() {
-				p.writeCoil(a)
-			}
-			if ui.Checkbox(c, &p.autoInc, "输入寄存器每秒 +1").Changed() {
-				p.syncBump(a)
-			}
+			action(c, func() {
+				if ui.Button(c, "写保持寄存器").Clicked() {
+					p.writeHolding(a)
+				}
+			})
+			action(c, func() {
+				if ui.Button(c, "写线圈 (值非 0 = 合)").Clicked() {
+					p.writeCoil(a)
+				}
+			})
+			action(c, func() {
+				if ui.Checkbox(c, &p.autoInc, "输入寄存器每秒 +1").Changed() {
+					p.syncBump(a)
+				}
+			})
 		})
 	})
 

@@ -18,11 +18,11 @@ logring.go            TCP 服务端页的日志环（含存盘）
 internal/codec        ASCII(转义) 与 HEX
 internal/link         Link 接口 + Serial / TCPClient / TCPServer / UDP
 internal/session      会话：重连、心跳、定时发送、日志环、录制
-internal/probe        CIDR 展开、扫描、ping、TCP/Telnet 探测
+internal/probe        CIDR 展开、扫描、ping（Windows IcmpSendEcho 无窗口）、TCP/Telnet 探测
 internal/proto/mqttx  paho 客户端封装 + mochi-mqtt Broker 封装
 internal/proto/modbus CRC16、Bank、Master、TCPSlave、RTUSlave
 internal/proto/iec104 APCI/ASDU、Master、Slave
-docs/                 使用手册、开发说明
+docs/                 使用手册、开发说明、screenshots/ 界面截图
 wiki/                 Wiki 源文件（同步到 Gitee / GitHub Wiki）
 scripts/sync-wiki.ps1 Wiki 同步脚本
 ```
@@ -86,8 +86,9 @@ go vet ./...
 
 ## 发布
 
-- 版本号见 `mygo.json`；`go tool mygo build` 产出 `build/windows-amd64/EngTool.exe`、安装包与便携 zip。
-- 发版同步更新 `wiki/Changelog.md`、README 徽章与 `docs/`；在 AtomGit / Gitee / GitHub 三个仓库发布 Release 并上传同一批附件。
+- 版本号见 `mygo.json`；`go tool mygo build` 产出当前平台产物，`-platform windows/amd64,darwin/universal,linux/amd64` 一次产出三平台：Windows（exe / 安装包 / 便携 zip）、macOS 通用 `EngTool.app`（打包为 zip）、Linux（tar.gz / deb / rpm）。
+- 发版同步更新 `wiki/Changelog.md`、`README.md`、`README.en.md` 与 `docs/`；在 AtomGit / Gitee / GitHub 三个仓库发布 Release 并上传同一批附件（三个平台均可查看与提 Issue）。
+- 界面截图由 `ENGTOOL_PREVIEW_DIR=<目录> go test -run TestRenderPreviews .` 无窗口渲染生成，保存在 `docs/screenshots/` 并由 README 引用。
 
 ## 文档与 Wiki 同步（强制）
 

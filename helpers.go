@@ -53,6 +53,17 @@ func labeled(c *ui.Context, caption string, fn func()) {
 	})
 }
 
+// action aligns a bare button or checkbox with the labeled inputs around
+// it. Labeled inputs have a small caption above the control, so controls
+// without a caption reserve the same caption line and a control-height
+// box; otherwise they ride higher than their neighbours.
+func action(c *ui.Context, fn func()) {
+	ui.Column(c).Gap(2).AlignItems(ui.Start).Children(func() {
+		ui.Text(c, " ").FontSize(11)
+		ui.Row(c).AlignItems(ui.Center).MinHeight(28).Children(fn)
+	})
+}
+
 // logPanel shows monospaced, selectable log rows in a growing panel.
 func logPanel(c *ui.Context, lines []string, st *ui.ListState, emptyHint string) {
 	t := c.Theme()

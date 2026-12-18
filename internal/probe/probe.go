@@ -286,6 +286,13 @@ func Ping(ctx context.Context, host string, timeout time.Duration) (time.Duratio
 	if host == "" {
 		return 0, fmt.Errorf("目标地址为空")
 	}
+	// On Windows the system ICMP API answers without elevation and without
+	// spawning ping.exe, so a subnet sweep never flashes console windows.
+	if runtime.GOOS == "windows" {
+		if d, err, handled := pingWindowsICMP(host, timeout); handled {
+			return d, err
+		}
+	}
 	p := probing.New(host)
 	p.Timeout = timeout
 	p.Count = 1
@@ -326,6 +333,7 @@ func pingCommand(ctx context.Context, host string, timeout time.Duration) (time.
 	runCtx, cancel := context.WithTimeout(ctx, timeout+2*time.Second)
 	defer cancel()
 	cmd = exec.CommandContext(runCtx, cmd.Path, cmd.Args[1:]...)
+	hideWindow(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if runCtx.Err() == context.DeadlineExceeded {

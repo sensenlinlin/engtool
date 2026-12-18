@@ -578,15 +578,17 @@ func (p *terminalPage) view(c *ui.Context, a *App) {
 				labeled(c, "远端地址（可留空）", func() { ui.TextInput(c, &p.udpRemote).Placeholder("127.0.0.1:9000").Width(200) })
 			}
 			if p.kind != "tcpserver" {
-				ui.Checkbox(c, &p.autoReconnect, "断线自动重连")
+				action(c, func() { ui.Checkbox(c, &p.autoReconnect, "断线自动重连") })
 			}
-			if p.running() {
-				if ui.Button(c, p.stopLabel()).Clicked() {
-					p.stop(a)
+			action(c, func() {
+				if p.running() {
+					if ui.Button(c, p.stopLabel()).Clicked() {
+						p.stop(a)
+					}
+				} else if ui.PrimaryButton(c, p.startLabel()).Clicked() {
+					p.start(a)
 				}
-			} else if ui.PrimaryButton(c, p.startLabel()).Clicked() {
-				p.start(a)
-			}
+			})
 		})
 		if p.kind == "serial" {
 			if ports := link.SerialPorts(); len(ports) > 0 {
@@ -618,20 +620,24 @@ func (p *terminalPage) view(c *ui.Context, a *App) {
 		ui.Row(c).Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
 			labeled(c, "发送格式", func() { ui.Segmented(c, &p.inputMode, "ASCII", "HEX") })
 			labeled(c, "显示格式", func() { ui.Segmented(c, &p.displayMode, "ASCII", "HEX", "双显") })
-			if ui.Checkbox(c, &p.timedOn, "定时发送").Changed() {
-				p.syncTimed(a)
-			}
+			action(c, func() {
+				if ui.Checkbox(c, &p.timedOn, "定时发送").Changed() {
+					p.syncTimed(a)
+				}
+			})
 			labeled(c, "周期 ms", func() { ui.TextInput(c, &p.timedMs).Width(90) })
 			if p.kind == "tcpserver" {
 				labeled(c, "目标客户端(0=全部)", func() { ui.TextInput(c, &p.clientID).Width(100) })
 			}
-			if ui.Checkbox(c, &p.recording, "接收存盘").Changed() {
-				p.syncRecord(a)
-			}
-			if p.recording && p.recPath != "" {
-				hint(c, "存盘中: "+p.recPath)
-			}
+			action(c, func() {
+				if ui.Checkbox(c, &p.recording, "接收存盘").Changed() {
+					p.syncRecord(a)
+				}
+			})
 		})
+		if p.recording && p.recPath != "" {
+			hint(c, "存盘中: "+p.recPath)
+		}
 		ui.TextArea(c, &p.sendText).Height(52).Placeholder(`发送内容：HEX 如 01 03 00 00 00 0A；ASCII 支持 \r \n \t \xNN 转义`)
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			if ui.PrimaryButton(c, "发送").Clicked() {

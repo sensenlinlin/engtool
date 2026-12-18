@@ -4,13 +4,14 @@
 
 ### 直接运行现成程序
 
-- 可执行文件：`EngTool.exe`（Windows x64，约 15 MB，无需安装 Go 或其他运行库）
-- 安装包：`engtool-setup-<版本>-amd64.exe`；打包：`EngTool-<版本>-windows-amd64-portable.zip`
-- 下载位置（三平台 Release 同步发布 `v0.1.0`，附件相同）：
-  - AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.0>
-  - Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.1.0>
-  - GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.1.0>
-- 或本地执行构建后位于 `build/windows-amd64/`
+- 三平台同步发布 `v0.1.1`，附件相同，下载页任选其一：
+  - AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.1>
+  - Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.1.1>
+  - GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.1.1>
+- Windows：`engtool-setup-0.1.1-amd64.exe`（安装版）、`EngTool.exe`（便携版，约 15 MB）、`EngTool-v0.1.1-windows-amd64-portable.zip`
+- macOS：`EngTool-0.1.1-darwin-universal.zip`（Apple Silicon + Intel 通用 `.app`，macOS 12+；未签名，首次右键 → 打开或 `xattr -dr com.apple.quarantine /Applications/EngTool.app`）
+- Linux：`engtool-0.1.1-linux-amd64.tar.gz`（解压运行 `./engtool`）、`engtool_0.1.1_amd64.deb`、`engtool-0.1.1-1.x86_64.rpm`
+- 本地构建产物位于 `build/windows-amd64/`、`build/darwin-universal/`、`build/linux-amd64/`
 
 ### 从源码运行
 
@@ -37,10 +38,11 @@ go env -w GOSUMDB=off
 ```bash
 go test ./...              # 全部测试（单元 + 协议环回 + UI 无窗口渲染）
 go vet ./...
-go tool mygo build         # 生成 build/windows-amd64/EngTool.exe 与安装包
+go tool mygo build         # 当前平台（Windows：build/windows-amd64/EngTool.exe 与安装包）
+go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64   # 三平台一次构建
 ```
 
-首次 `mygo build` 会自动下载 NSIS 用于生成安装包，耗时取决于网络；之后复用缓存。
+首次 `mygo build` 会自动下载 NSIS 用于生成 Windows 安装包，耗时取决于网络；之后复用缓存。MyGo 不依赖 cgo，可跨平台编译；macOS 的 `.dmg` 与签名需在 macOS 上完成。
 
 ## 3. 界面速览
 
@@ -74,7 +76,7 @@ go tool mygo build         # 生成 build/windows-amd64/EngTool.exe 与安装包
 ### 4.3 MQTT
 
 1. 侧栏「MQTT Broker」→「启动 Broker」（默认 1883）。
-2. 侧栏「MQTT 客户端」→ Broker 地址 `tcp://127.0.0.1:1883` →「连接」→ 日志显示连接成功。
+2. 侧栏「MQTT 客户端」→ 协议选 `tcp`、Broker 地址填 `127.0.0.1:1883` →「连接」→ 日志显示连接成功。（协议下拉还支持 `ssl` 8883 / `ws` 8083 / `wss` 8084，端口缺省自动补全）
 3. 订阅主题 `bench/#`，QoS 0 →「订阅」。
 4. 发布主题 `bench/test`，内容 `hello` →「发布」→ 消息列表出现 `bench/test ... hello`。
 

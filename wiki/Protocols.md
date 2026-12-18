@@ -103,7 +103,7 @@ SYS C_IC_NA_1 总召唤 CA=1 COT=激活确认(7) 对象=1
 
 ## MQTT
 
-- 客户端：MQTT 3.1.1（paho 默认），支持用户名/密码、Clean Session、KeepAlive 30 s、自动重连、QoS 0/1/2、Retain、`+`/`#` 通配订阅；重连后自动重新订阅本页已成功订阅的主题。
+- 客户端：MQTT 3.1.1（paho 默认），传输支持 `tcp://`（1883）、`ssl://`（8883，TLS 单向校验）、`ws://`（8083）、`wss://`（8084，WebSocket over TLS），由页面协议下拉选择、缺省端口自动补全；支持用户名/密码、Clean Session、KeepAlive 30 s、自动重连、QoS 0/1/2、Retain、`+`/`#` 通配订阅；重连后自动重新订阅本页已成功订阅的主题。
 - Broker（内嵌 mochi-mqtt）：TCP 监听，允许匿名连接（无用户名密码校验），无 TLS/WebSocket；适合实验室内网联调，不建议直接暴露到不可信网络。
 - 日志：订阅成功、连接/断开、发布 TX（含 QoS 与内容）；收到的消息显示时间、主题、QoS、retained 标记与内容（可打印文本附带 HEX，否则仅 HEX）。
 
@@ -114,4 +114,6 @@ SYS C_IC_NA_1 总召唤 CA=1 COT=激活确认(7) 对象=1
 - Modbus 从站固定 100 点；界面不提供 FC16 写多寄存器按钮（仅库 API 提供）。
 - IEC104 不做序号窗口流控（每收一帧即确认）；不校验发送/接收序号的连续性；不支持文件传输、电度、循环数据、参数加载等类型。
 - 网络扫描仅 IPv4，单次最多 1024 个地址。
+- MQTT 客户端支持 ws/wss（默认路径 `/mqtt`），但内嵌 Broker 只监听 TCP，不含 TLS/WebSocket；需要 TLS 或 WebSocket 联调时连接外部 Broker。
+- 内嵌 Broker 无认证、无 TLS。
 - 界面日志单行显示上限 420 字符（文件完整）。

@@ -211,22 +211,26 @@ func (p *probePage) view(c *ui.Context, a *App) {
 			labeled(c, "探测端口（逗号 / 范围）", func() { ui.TextInput(c, &p.ports).Placeholder("22,23,80,443,502").Width(230) })
 			labeled(c, "超时 ms", func() { ui.TextInput(c, &p.timeoutMs).Width(84) })
 			labeled(c, "并发", func() { ui.TextInput(c, &p.concurrency).Width(70) })
-			ui.Checkbox(c, &p.usePing, "ICMP ping")
-			if ui.Button(c, "填入本机网段").Clicked() {
-				if cs := probe.LocalCIDRs(); len(cs) > 0 {
-					p.cidr = cs[0]
+			action(c, func() { ui.Checkbox(c, &p.usePing, "ICMP ping") })
+			action(c, func() {
+				if ui.Button(c, "填入本机网段").Clicked() {
+					if cs := probe.LocalCIDRs(); len(cs) > 0 {
+						p.cidr = cs[0]
+					}
 				}
-			}
+			})
 			p.mu.Lock()
 			scanning := p.scanning
 			p.mu.Unlock()
-			if scanning {
-				if ui.Button(c, "停止扫描").Clicked() {
-					p.stopScan(a)
+			action(c, func() {
+				if scanning {
+					if ui.Button(c, "停止扫描").Clicked() {
+						p.stopScan(a)
+					}
+				} else if ui.PrimaryButton(c, "开始扫描").Clicked() {
+					p.startScan(a)
 				}
-			} else if ui.PrimaryButton(c, "开始扫描").Clicked() {
-				p.startScan(a)
-			}
+			})
 		})
 		ui.Row(c).Wrap().Gap(14).AlignItems(ui.Center).Children(func() {
 			p.mu.Lock()
@@ -248,9 +252,11 @@ func (p *probePage) view(c *ui.Context, a *App) {
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "Ping 目标", func() { ui.TextInput(c, &p.pingHost).Width(170) })
-			if ui.Button(c, "Ping").Clicked() {
-				p.doPing(a)
-			}
+			action(c, func() {
+				if ui.Button(c, "Ping").Clicked() {
+					p.doPing(a)
+				}
+			})
 			p.mu.Lock()
 			pt := p.pingText
 			p.mu.Unlock()
@@ -260,9 +266,11 @@ func (p *probePage) view(c *ui.Context, a *App) {
 
 			labeled(c, "Telnet 主机", func() { ui.TextInput(c, &p.telHost).Width(170) })
 			labeled(c, "端口", func() { ui.TextInput(c, &p.telPort).Width(70) })
-			if ui.Button(c, "Telnet 检测").Clicked() {
-				p.doTelnet(a)
-			}
+			action(c, func() {
+				if ui.Button(c, "Telnet 检测").Clicked() {
+					p.doTelnet(a)
+				}
+			})
 			p.mu.Lock()
 			tt := p.telText
 			p.mu.Unlock()

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,9 +44,54 @@ func pushLog(logs *[]string, line string, max int) {
 // ---------------------------------------------------------------------------
 // MQTT client page
 
+var mqttProtocols = []string{"tcp", "ssl", "ws", "wss"}
+
+func mqttDefaultPort(proto string) string {
+	switch proto {
+	case "ssl":
+		return "8883"
+	case "ws":
+		return "8083"
+	case "wss":
+		return "8084"
+	default:
+		return "1883"
+	}
+}
+
+// mqttBrokerURL combines the protocol dropdown with the server field.
+// A pasted URL carrying its own scheme wins; otherwise a missing port is
+// filled with the scheme's usual default, and ws/wss without a path get
+// /mqtt (what EMQX, mosquitto and most brokers expose for websockets).
+func mqttBrokerURL(proto, addr string) string {
+	proto = strings.ToLower(strings.TrimSpace(proto))
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return ""
+	}
+	if strings.Contains(addr, "://") {
+		return addr
+	}
+	if proto == "" {
+		proto = "tcp"
+	}
+	hostport, path := addr, ""
+	if i := strings.Index(addr, "/"); i >= 0 {
+		hostport, path = addr[:i], addr[i:]
+	}
+	if _, _, err := net.SplitHostPort(hostport); err != nil {
+		hostport = net.JoinHostPort(strings.Trim(hostport, "[]"), mqttDefaultPort(proto))
+	}
+	if path == "" && (proto == "ws" || proto == "wss") {
+		path = "/mqtt"
+	}
+	return proto + "://" + hostport + path
+}
+
 type mqttClientPage struct {
 	app *App
 
+	proto      string
 	broker     string
 	clientID   string
 	username   string
@@ -71,7 +117,8 @@ type mqttClientPage struct {
 func newMQTTClientPage(a *App) *mqttClientPage {
 	p := &mqttClientPage{
 		app:        a,
-		broker:     "tcp://127.0.0.1:1883",
+		proto:      "tcp",
+		broker:     "127.0.0.1:1883",
 		clientID:   "engtool-client",
 		subTopic:   "bench/#",
 		subQoS:     "0",
@@ -114,47 +161,56 @@ func (p *mqttClientPage) view(c *ui.Context, a *App) {
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			labeled(c, "Broker 地址", func() { ui.TextInput(c, &p.broker).Placeholder("tcp://127.0.0.1:1883").Width(230) })
-			labeled(c, "Client ID", func() { ui.TextInput(c, &p.clientID).Width(160) })
-			labeled(c, "用户名（可选）", func() { ui.TextInput(c, &p.username).Width(120) })
-			labeled(c, "密码（可选）", func() { ui.TextInput(c, &p.password).Width(120) })
-			if p.client.Connected() {
-				if ui.Button(c, "断开").Clicked() {
-					p.client.Disconnect()
-					p.log("SYS 已断开")
-				}
-				ui.Text(c, "已连接").FontSize(13).TextColor(t.Success)
-			} else {
-				if ui.PrimaryButton(c, "连接").Clicked() {
+			labeled(c, "协议", func() { ui.Select(c, &p.proto, mqttProtocols).Width(96) })
+			labeled(c, "Broker 地址（主机[:端口]）", func() { ui.TextInput(c, &p.broker).Placeholder("127.0.0.1:1883").Width(200) })
+			labeled(c, "Client ID", func() { ui.TextInput(c, &p.clientID).Width(150) })
+			labeled(c, "用户名（可选）", func() { ui.TextInput(c, &p.username).Width(110) })
+			labeled(c, "密码（可选）", func() { ui.TextInput(c, &p.password).Width(110) })
+			action(c, func() {
+				if p.client.Connected() {
+					if ui.Button(c, "断开").Clicked() {
+						p.client.Disconnect()
+						p.log("SYS 已断开")
+					}
+				} else if ui.PrimaryButton(c, "连接").Clicked() {
 					p.connect(a)
 				}
+			})
+			if p.client.Connected() {
+				ui.Text(c, "已连接").FontSize(13).TextColor(t.Success)
+			} else {
 				ui.Text(c, "未连接").FontSize(13).TextColor(t.TextMuted)
 			}
 		})
+		hint(c, "协议：tcp 默认 1883、ssl 8883、ws 8083、wss 8084；地址填 主机[:端口][/路径]，WebSocket 默认路径 /mqtt，也可直接粘贴完整 URL。")
 	})
 
 	card(c, func() {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "订阅主题", func() { ui.TextInput(c, &p.subTopic).Placeholder("bench/#").Width(190) })
 			labeled(c, "QoS", func() { ui.Select(c, &p.subQoS, []string{"0", "1", "2"}) })
-			if ui.Button(c, "订阅").Clicked() {
-				qos, _ := strconv.Atoi(p.subQoS)
-				if err := p.client.Subscribe(strings.TrimSpace(p.subTopic), byte(qos)); err != nil {
-					p.log("ERR 订阅失败: " + err.Error())
-				} else {
-					p.log("SYS 订阅成功: " + strings.TrimSpace(p.subTopic) + " QoS " + p.subQoS)
+			action(c, func() {
+				if ui.Button(c, "订阅").Clicked() {
+					qos, _ := strconv.Atoi(p.subQoS)
+					if err := p.client.Subscribe(strings.TrimSpace(p.subTopic), byte(qos)); err != nil {
+						p.log("ERR 订阅失败: " + err.Error())
+					} else {
+						p.log("SYS 订阅成功: " + strings.TrimSpace(p.subTopic) + " QoS " + p.subQoS)
+					}
 				}
-			}
+			})
 		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "发布主题", func() { ui.TextInput(c, &p.pubTopic).Placeholder("bench/test").Width(190) })
 			labeled(c, "QoS", func() { ui.Select(c, &p.pubQoS, []string{"0", "1", "2"}) })
-			ui.Checkbox(c, &p.retain, "保留消息")
+			action(c, func() { ui.Checkbox(c, &p.retain, "保留消息") })
 			labeled(c, "内容格式", func() { ui.Segmented(c, &p.pubMode, "ASCII", "HEX") })
 			labeled(c, "发布内容", func() { ui.TextInput(c, &p.pubPayload).Width(260) })
-			if ui.PrimaryButton(c, "发布").Clicked() {
-				p.publish(a)
-			}
+			action(c, func() {
+				if ui.PrimaryButton(c, "发布").Clicked() {
+					p.publish(a)
+				}
+			})
 		})
 	})
 
@@ -187,8 +243,13 @@ func (p *mqttClientPage) view(c *ui.Context, a *App) {
 }
 
 func (p *mqttClientPage) connect(a *App) {
+	target := mqttBrokerURL(p.proto, p.broker)
+	if target == "" {
+		p.log("ERR Broker 地址不能为空")
+		return
+	}
 	cfg := mqttx.ClientConfig{
-		Broker:       strings.TrimSpace(p.broker),
+		Broker:       target,
 		ClientID:     strings.TrimSpace(p.clientID),
 		Username:     p.username,
 		Password:     p.password,
@@ -254,18 +315,17 @@ func (p *mqttBrokerPage) view(c *ui.Context, a *App) {
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "监听端口", func() { ui.TextInput(c, &p.port).Placeholder("1883").Width(100) })
 			running := p.broker.Running()
-			if running {
-				if ui.Button(c, "停止 Broker").Clicked() {
-					if err := p.broker.Stop(); err != nil {
-						p.mu.Lock()
-						p.lastErr = err.Error()
-						p.mu.Unlock()
+			action(c, func() {
+				if running {
+					if ui.Button(c, "停止 Broker").Clicked() {
+						if err := p.broker.Stop(); err != nil {
+							p.mu.Lock()
+							p.lastErr = err.Error()
+							p.mu.Unlock()
+						}
+						a.touch()
 					}
-					a.touch()
-				}
-				ui.Text(c, fmt.Sprintf("运行中 · 监听 :%d（允许匿名连接）", p.broker.Port())).FontSize(13).TextColor(t.Success)
-			} else {
-				if ui.PrimaryButton(c, "启动 Broker").Clicked() {
+				} else if ui.PrimaryButton(c, "启动 Broker").Clicked() {
 					port, err := strconv.Atoi(strings.TrimSpace(p.port))
 					if err != nil {
 						err = fmt.Errorf("端口无效: %q", p.port)
@@ -281,6 +341,10 @@ func (p *mqttBrokerPage) view(c *ui.Context, a *App) {
 					p.mu.Unlock()
 					a.touch()
 				}
+			})
+			if running {
+				ui.Text(c, fmt.Sprintf("运行中 · 监听 :%d（允许匿名连接）", p.broker.Port())).FontSize(13).TextColor(t.Success)
+			} else {
 				ui.Text(c, "已停止").FontSize(13).TextColor(t.TextMuted)
 			}
 			p.mu.Lock()
@@ -290,7 +354,7 @@ func (p *mqttBrokerPage) view(c *ui.Context, a *App) {
 				ui.Text(c, lastErr).FontSize(12).TextColor(t.Danger)
 			}
 		})
-		hint(c, "本页启动的 Broker 监听所有网卡的指定端口，不校验用户名密码；停止后释放端口。配合“MQTT 客户端”页使用 tcp://127.0.0.1:端口 即可自测。")
+		hint(c, "本页启动的 Broker 监听所有网卡的指定端口，不校验用户名密码；停止后释放端口。配合“MQTT 客户端”页（协议选 tcp、地址填 127.0.0.1:端口）即可自测。")
 	})
 
 	p.mu.Lock()

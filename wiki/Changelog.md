@@ -1,5 +1,22 @@
 # 更新日志
 
+## v0.1.1（2026-12-18）
+
+### 新增
+
+- **MQTT 协议下拉**：客户端页把 Broker 地址拆为「协议」下拉（`tcp` / `ssl` / `ws` / `wss`）+「主机[:端口]」输入，缺省端口按协议自动补全（1883 / 8883 / 8083 / 8084）；兼容粘贴完整 URL，ws/wss 默认路径 `/mqtt`。
+- **macOS / Linux 发布包**：三平台一次构建并同步发布 `v0.1.1` —— Windows（安装包 / 便携 exe / 便携 zip）、macOS 通用 `EngTool-0.1.1-darwin-universal.zip`（Apple Silicon + Intel）、Linux（`engtool-0.1.1-linux-amd64.tar.gz`、`.deb`、`.rpm`）。
+- **界面截图与英文文档**：`docs/screenshots/` 6 张界面截图加入仓库并在 README 展示；新增 `README.en.md` 英文说明。
+
+### 改进与修复
+
+- **UI 对齐**：侧栏铺满窗口高度，修复左上角空白；新增 `action()` 辅助，把按钮/复选框与带标题的输入框按同一基线对齐（探测、终端、MQTT、Modbus、IEC104 各页）。
+- **Windows 探测不再弹黑框**：改用 `iphlpapi.dll` 的 `IcmpSendEcho` 在后台完成 ping（无需管理员、无子进程），回退的 `ping.exe` 也隐藏窗口；扫描只在本页显示进度、结果与错误。
+- **Wiki 同步脚本**：`scripts/sync-wiki.ps1` 加 UTF-8 BOM 兼容 PowerShell 5.1、修复 stderr/管线处理并加重试；Gitee / GitHub Wiki 均可用令牌 git 推送。
+- **文档**：全部页面与 Wiki 标注 AtomGit / Gitee / GitHub 三个平台均可查看、下载与提 Issue；补充临时文件说明。
+
+---
+
 ## v0.1.0（2026-12-17）
 
 首个可用版本。
