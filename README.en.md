@@ -4,9 +4,9 @@ A desktop toolbox for field commissioning: LAN scanning, ping, telnet, raw seria
 
 The project is mirrored on three code hosts — view the code, download releases and open issues on any of them:
 
-- **AtomGit**: <https://atomgit.com/sensenlin91/engtool> (releases: <https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.1>)
-- **Gitee**: <https://gitee.com/sensenlin/engtool> (releases: <https://gitee.com/sensenlin/engtool/releases/tag/v0.1.1>)
-- **GitHub**: <https://github.com/sensenlinlin/engtool> (releases: <https://github.com/sensenlinlin/engtool/releases/tag/v0.1.1>)
+- **AtomGit**: <https://atomgit.com/sensenlin91/engtool> (releases: <https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.0>)
+- **Gitee**: <https://gitee.com/sensenlin/engtool> (releases: <https://gitee.com/sensenlin/engtool/releases/tag/v0.2.0>)
+- **GitHub**: <https://github.com/sensenlinlin/engtool> (releases: <https://github.com/sensenlinlin/engtool/releases/tag/v0.2.0>)
 
 > Feedback: open an issue on any of the three platforms (include version, page, reproduction steps and logs). Issues are checked and fixed daily at 09:30 (UTC+8), with code, docs and Wiki kept in sync.
 
@@ -21,10 +21,10 @@ The project is mirrored on three code hosts — view the code, download releases
 | ![Network probe](docs/screenshots/01-probe.png) | ![TCP client](docs/screenshots/02-terminal.png) |
 | MQTT client (protocol dropdown tcp / ssl / ws / wss) | Modbus TCP master |
 | ![MQTT client](docs/screenshots/03-mqtt.png) | ![Modbus TCP master](docs/screenshots/04-modbus.png) |
-| IEC104 master (interrogation / command / point table) | IEC104 slave simulator |
-| ![IEC104 master](docs/screenshots/05-iec104.png) | ![IEC104 slave simulator](docs/screenshots/06-simulator.png) |
+| IEC104 master (interrogation / command / point table) | Modbus slave simulator (simulated data areas) |
+| ![IEC104 master](docs/screenshots/05-iec104.png) | ![Modbus slave simulator](docs/screenshots/06-simulator.png) |
 
-> Screenshots are rendered headlessly by `ui.Tester` (1280×820) from the real UI. Regenerate with `ENGTOOL_PREVIEW_DIR=docs/screenshots go test -run TestRenderPreviews .`.
+> Screenshots are rendered headlessly by `ui.Tester` (1280×820) from the real UI, with sample data. Regenerate with `ENGTOOL_PREVIEW_FILLED=<dir> go test -run TestRenderFilledPreviews .` and copy `*_filled.png` to `docs/screenshots/01-probe.png` etc.
 
 ## Features
 
@@ -41,17 +41,17 @@ The project is mirrored on three code hosts — view the code, download releases
 
 ## Download & Install
 
-Release `v0.1.1` is published on all three hosts with the same assets:
+Release `v0.2.0` is published on all three hosts with the same assets:
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows | `engtool-setup-0.1.1-amd64.exe` | Installer (recommended, ~5 MB) |
+| Windows | `engtool-setup-0.2.0-amd64.exe` | Installer (recommended, ~5 MB) |
 | | `EngTool.exe` | Portable single executable (~15 MB, no runtime dependencies) |
-| | `EngTool-v0.1.1-windows-amd64-portable.zip` | Portable exe + installer + READMEs |
-| macOS | `EngTool-0.1.1-darwin-universal.zip` | Universal `.app` (Apple Silicon + Intel, macOS 12+). Unsigned / unnotarized: right-click → Open on first launch, or run `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
-| Linux | `engtool-0.1.1-linux-amd64.tar.gz` | Executable + desktop entry; extract and run `./engtool` |
-| | `engtool_0.1.1_amd64.deb` | Debian / Ubuntu package (`sudo dpkg -i`) |
-| | `engtool-0.1.1-1.x86_64.rpm` | Fedora / RHEL package (`sudo rpm -i`) |
+| | `EngTool-v0.2.0-windows-amd64-portable.zip` | Portable exe + installer + READMEs |
+| macOS | `EngTool-0.2.0-darwin-universal.zip` | Universal `.app` (Apple Silicon + Intel, macOS 12+). Unsigned / unnotarized: right-click → Open on first launch, or run `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
+| Linux | `engtool-0.2.0-linux-amd64.tar.gz` | Executable + desktop entry; extract and run `./engtool` |
+| | `engtool_0.2.0_amd64.deb` | Debian / Ubuntu package (`sudo dpkg -i`) |
+| | `engtool-0.2.0-1.x86_64.rpm` | Fedora / RHEL package (`sudo rpm -i`) |
 
 - Download from the releases page of any of the three hosts above.
 - Verify with the SHA-256 listed on each release page (`sha256sum` on Linux/macOS, `Get-FileHash` / `certutil -hashfile` on Windows).
@@ -111,9 +111,10 @@ Wiki rule: `wiki/` is the single source of truth. Any commit that changes behavi
 
 ```
 engtool/
-├── main.go / app.go        entry, window, sidebar navigation, 80 ms throttled repaint
+├── main.go / app.go        entry, window (min 1180×740), dark brand sidebar, 80 ms throttled repaint
+├── theme.go / icons.go     design tokens, light workbench theme, cards/panels/status pills/dark console, 24px line SVG icons
 ├── page_*.go               page views & interactions (native UI, pure Go)
-├── helpers.go / logring.go UI helpers (labeled/action alignment), TCP server log ring
+├── helpers.go / logring.go labeled/action alignment & termLog cache, TCP server log ring
 ├── internal/
 │   ├── codec/              ASCII (escapes) / HEX encode & decode
 │   ├── link/               Link abstraction: serial, TCP client, TCP server, UDP

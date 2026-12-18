@@ -514,8 +514,9 @@ func (p *terminalPage) logSnapshot() []session.Entry {
 }
 
 type statusInfo struct {
-	text string
-	kind int // 0 idle, 1 ok, 2 warn, 3 error
+	state  string // short state word for the pill
+	detail string // statistics or the reason, muted
+	kind   statusKind
 }
 
 func (p *terminalPage) status() statusInfo {
@@ -525,41 +526,56 @@ func (p *terminalPage) status() statusInfo {
 		clients := len(p.clients)
 		p.mu.Unlock()
 		if srv == nil || srv.State() != link.StateListening {
-			return statusInfo{"未监听", 0}
+			return statusInfo{"未监听", "", stIdle}
 		}
-		return statusInfo{fmt.Sprintf("监听中 %s · 客户端 %d 个", srv.Addr(), clients), 1}
+		return statusInfo{"监听中", fmt.Sprintf("%s · 客户端 %d 个", srv.Addr(), clients), stOk}
 	}
 	s := p.currentSess()
 	if s == nil {
-		return statusInfo{"未连接", 0}
+		return statusInfo{"未连接", "", stIdle}
 	}
 	rx, tx, re := s.Stats()
 	switch s.State() {
 	case session.StateOnline:
-		return statusInfo{fmt.Sprintf("在线 · RX %d 字节 / TX %d 字节 · 重连 %d 次", rx, tx, re), 1}
+		return statusInfo{"在线", fmt.Sprintf("RX %d 字节 · TX %d 字节 · 重连 %d 次", rx, tx, re), stOk}
 	case session.StateConnecting:
-		return statusInfo{"连接中…", 2}
+		return statusInfo{"连接中", "", stWarn}
 	case session.StateReconnecting:
-		msg := fmt.Sprintf("连接断开，自动重连中… · 重连 %d 次", re)
+		msg := fmt.Sprintf("连接断开，自动重连中 · 重连 %d 次", re)
 		if e := s.LastError(); e != "" {
 			msg += " · " + e
 		}
-		return statusInfo{msg, 2}
+		return statusInfo{"重连中", msg, stWarn}
 	case session.StateError:
-		return statusInfo{"连接失败: " + s.LastError() + fmt.Sprintf(" · RX %d / TX %d 字节", rx, tx), 3}
+		return statusInfo{"连接失败", fmt.Sprintf("%s · RX %d / TX %d 字节", s.LastError(), rx, tx), stErr}
 	default:
-		return statusInfo{fmt.Sprintf("已断开 · RX %d 字节 / TX %d 字节 · 重连 %d 次", rx, tx, re), 0}
+		return statusInfo{"已断开", fmt.Sprintf("RX %d 字节 · TX %d 字节 · 重连 %d 次", rx, tx, re), stIdle}
 	}
 }
 
 // ---------------------------------------------------------------------------
 // view
 
+// headIcon picks the icon for the connection card of this transport.
+func (p *terminalPage) headIcon() *ui.SVG {
+	switch p.kind {
+	case "serial":
+		return iconSerial
+	case "tcpserver":
+		return iconServer
+	case "udp":
+		return iconSend
+	default:
+		return iconPlug
+	}
+}
+
 func (p *terminalPage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, p.title, p.subtitle())
 
+	st := p.status()
 	card(c, func() {
+		cardHead(c, p.headIcon(), "连接设置")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			switch p.kind {
 			case "serial":
@@ -582,17 +598,17 @@ func (p *terminalPage) view(c *ui.Context, a *App) {
 			}
 			action(c, func() {
 				if p.running() {
-					if ui.Button(c, p.stopLabel()).Clicked() {
+					if btn(c, iconStop, p.stopLabel()).Clicked() {
 						p.stop(a)
 					}
-				} else if ui.PrimaryButton(c, p.startLabel()).Clicked() {
+				} else if primaryBtn(c, iconPlug, p.startLabel()).Clicked() {
 					p.start(a)
 				}
 			})
 		})
 		if p.kind == "serial" {
 			if ports := link.SerialPorts(); len(ports) > 0 {
-				hint(c, "系统检测到的串口: "+strings.Join(ports, "  "))
+				note(c, iconInfo, "系统检测到的串口: "+strings.Join(ports, "  "))
 			}
 		}
 		if p.kind == "tcpserver" {
@@ -604,19 +620,22 @@ func (p *terminalPage) view(c *ui.Context, a *App) {
 				for _, cl := range clients {
 					parts = append(parts, fmt.Sprintf("#%d %s", cl.ID, cl.Remote))
 				}
-				hint(c, "已连接的客户端: "+strings.Join(parts, " · "))
+				note(c, iconServer, "已连接的客户端: "+strings.Join(parts, " · "))
 			}
 		}
-		st := p.status()
-		ui.Row(c).Wrap().Gap(14).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, st.text).FontSize(13).TextColor(statusColor(c, st.kind))
+		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
+			pill(c, st.kind, st.state)
+			if st.detail != "" {
+				ui.Text(c, st.detail).FontSize(12).TextColor(colMuted)
+			}
 			if p.lastErr != "" {
-				ui.Text(c, p.lastErr).FontSize(12).TextColor(t.Danger)
+				ui.Text(c, p.lastErr).FontSize(12).TextColor(colRedDeep)
 			}
 		})
 	})
 
 	card(c, func() {
+		cardHead(c, iconSliders, "发送与显示")
 		ui.Row(c).Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
 			labeled(c, "发送格式", func() { ui.Segmented(c, &p.inputMode, "ASCII", "HEX") })
 			labeled(c, "显示格式", func() { ui.Segmented(c, &p.displayMode, "ASCII", "HEX", "双显") })
@@ -636,36 +655,23 @@ func (p *terminalPage) view(c *ui.Context, a *App) {
 			})
 		})
 		if p.recording && p.recPath != "" {
-			hint(c, "存盘中: "+p.recPath)
+			note(c, iconDownload, "存盘中: "+p.recPath)
 		}
-		ui.TextArea(c, &p.sendText).Height(52).Placeholder(`发送内容：HEX 如 01 03 00 00 00 0A；ASCII 支持 \r \n \t \xNN 转义`)
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			if ui.PrimaryButton(c, "发送").Clicked() {
+		ui.TextArea(c, &p.sendText).Height(50).Placeholder(`发送内容：HEX 如 01 03 00 00 00 0A；ASCII 支持 \r \n \t \xNN 转义`)
+		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+			if primaryBtn(c, iconSend, "发送").Clicked() {
 				p.send(a)
 			}
-			if ui.Button(c, "清空日志").Clicked() {
+			if btn(c, iconTrash, "清空日志").Clicked() {
 				p.clearLog(a)
 			}
+			ui.Spacer(c)
 			hint(c, fmt.Sprintf("输入格式 %s · 定时周期 %s ms", codecMode(p.inputMode), p.timedMs))
 		})
 	})
 
 	lines := p.log.refresh(p.logRevision(), session.DisplayMode(p.displayMode), p.logSnapshot)
 	logPanel(c, lines, &p.logState, p.emptyHint())
-}
-
-func statusColor(c *ui.Context, kind int) ui.Color {
-	t := c.Theme()
-	switch kind {
-	case 1:
-		return t.Success
-	case 2:
-		return t.Warning
-	case 3:
-		return t.Danger
-	default:
-		return t.TextMuted
-	}
 }
 
 func (p *terminalPage) startLabel() string {

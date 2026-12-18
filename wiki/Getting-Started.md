@@ -4,13 +4,13 @@
 
 ### 直接运行现成程序
 
-- 三平台同步发布 `v0.1.1`，附件相同，下载页任选其一：
-  - AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.1>
-  - Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.1.1>
-  - GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.1.1>
-- Windows：`engtool-setup-0.1.1-amd64.exe`（安装版）、`EngTool.exe`（便携版，约 15 MB）、`EngTool-v0.1.1-windows-amd64-portable.zip`
-- macOS：`EngTool-0.1.1-darwin-universal.zip`（Apple Silicon + Intel 通用 `.app`，macOS 12+；未签名，首次右键 → 打开或 `xattr -dr com.apple.quarantine /Applications/EngTool.app`）
-- Linux：`engtool-0.1.1-linux-amd64.tar.gz`（解压运行 `./engtool`）、`engtool_0.1.1_amd64.deb`、`engtool-0.1.1-1.x86_64.rpm`
+- 三平台同步发布 `v0.2.0`，附件相同，下载页任选其一：
+  - AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.0>
+  - Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.2.0>
+  - GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.2.0>
+- Windows：`engtool-setup-0.2.0-amd64.exe`（安装版）、`EngTool.exe`（便携版，约 15 MB）、`EngTool-v0.2.0-windows-amd64-portable.zip`
+- macOS：`EngTool-0.2.0-darwin-universal.zip`（Apple Silicon + Intel 通用 `.app`，macOS 12+；未签名，首次右键 → 打开或 `xattr -dr com.apple.quarantine /Applications/EngTool.app`）
+- Linux：`engtool-0.2.0-linux-amd64.tar.gz`（解压运行 `./engtool`）、`engtool_0.2.0_amd64.deb`、`engtool-0.2.0-1.x86_64.rpm`
 - 本地构建产物位于 `build/windows-amd64/`、`build/darwin-universal/`、`build/linux-amd64/`
 
 ### 从源码运行

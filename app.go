@@ -8,6 +8,40 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// navItem is one entry of the sidebar.
+type navItem struct {
+	id    string
+	label string
+	icon  *ui.SVG
+}
+
+// navGroups lists the sidebar sections and their pages, in display order.
+var navGroups = []struct {
+	title string
+	items []navItem
+}{
+	{"网络探测", []navItem{
+		{"probe", "扫描 · Ping · Telnet", iconScan},
+	}},
+	{"收发终端", []navItem{
+		{"serial", "串口", iconSerial},
+		{"tcpclient", "TCP 客户端", iconPlug},
+		{"tcpserver", "TCP 服务端", iconServer},
+		{"udp", "UDP", iconSend},
+	}},
+	{"协议主站", []navItem{
+		{"mqttclient", "MQTT 客户端", iconMessage},
+		{"modbusrtu", "Modbus RTU", iconTable},
+		{"modbustcp", "Modbus TCP", iconGlobe},
+		{"iecmaster", "IEC104 主站", iconZap},
+	}},
+	{"服务模拟", []navItem{
+		{"mqttbroker", "MQTT Broker", iconRadio},
+		{"modbusslave", "Modbus 从站", iconCpu},
+		{"iecslave", "IEC104 从站", iconDrive},
+	}},
+}
+
 // App holds every page's state and the window. Pages edit their own state
 // on the main thread (inside view); background goroutines report changes
 // through touch, which makes a ticker invalidate the window at most every
@@ -71,31 +105,71 @@ func (a *App) startTicker() {
 	}()
 }
 
+// sidebar is the dark navigation column: brand tile on top, grouped items
+// in the middle and a status line at the bottom.
+func (a *App) sidebar(c *ui.Context) {
+	ui.Column(c).Width(222).FillHeight().Gradient(colSideTop, colSideBottom, 180).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Gap(10).Padding(18, 16, 14, 16).Children(func() {
+			ui.Row(c).Center().Size(34, 34).Radius(10).
+				Gradient(ui.Hex("#3b82f6"), colCyan, 135).
+				Shadow(0, 4, 10, -2, ui.RGBA(37, 99, 235, 0.55)).Children(func() {
+				ui.Icon(c, iconBolt).Size(18, 18).TextColor(ui.Hex("#ffffff"))
+			})
+			ui.Column(c).Gap(0).Children(func() {
+				ui.Text(c, "EngTool").FontSize(16).FontWeight(700).TextColor(ui.Hex("#f8fafc"))
+				ui.Text(c, "工程调试工作台").FontSize(11).TextColor(colSideMuted).LetterSpacing(0.4)
+			})
+		})
+		ui.Divider(c).Background(colSideLine)
+
+		ui.Column(c).Grow(1).FillWidth().Padding(8, 10).Gap(2).Children(func() {
+			for _, g := range navGroups {
+				ui.Text(c, g.title).FontSize(11).FontWeight(600).TextColor(colSideMuted).
+					LetterSpacing(0.8).Padding(12, 10, 4, 10)
+				for _, it := range g.items {
+					a.sideItem(c, it)
+				}
+			}
+		})
+
+		ui.Divider(c).Background(colSideLine)
+		ui.Row(c).AlignItems(ui.Center).Gap(8).Padding(11, 16, 13, 16).Children(func() {
+			ui.Box(c).Size(6, 6).Radius(3).Background(ui.Hex("#22c55e"))
+			ui.Text(c, "本地运行 · 数据不出本机").FontSize(11).TextColor(colSideMuted)
+		})
+	})
+}
+
+// sideItem is one navigation row. The chosen page gets an accent pill; a
+// resting pointer gets a faint sheen.
+func (a *App) sideItem(c *ui.Context, it navItem) {
+	active := a.page == it.id
+	row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Padding(6, 10).Radius(8).Cursor(ui.CursorPointer)
+	row.Children(func() {
+		if active {
+			ui.Icon(c, it.icon).Size(16, 16).TextColor(ui.Hex("#ffffff"))
+			ui.Text(c, it.label).FontSize(13).FontWeight(600).TextColor(ui.Hex("#ffffff")).Grow(1).SingleLine()
+		} else {
+			ui.Icon(c, it.icon).Size(16, 16).TextColor(colSideIcon)
+			ui.Text(c, it.label).FontSize(13).TextColor(colSideText).Grow(1).SingleLine()
+		}
+	})
+	hovered := row.Hovered()
+	switch {
+	case active:
+		row.Gradient(ui.Hex("#3b7bff"), ui.Hex("#2458e6"), 90).
+			Shadow(0, 5, 12, -3, ui.RGBA(37, 99, 235, 0.55))
+	case hovered:
+		row.Background(ui.RGBA(255, 255, 255, 0.07))
+	}
+	row.OnClick(func() { a.page = it.id })
+}
+
 func (a *App) view(c *ui.Context) {
+	c.SetTheme(appTheme())
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-		ui.Sidebar(c, &a.page, func() {
-			ui.SidebarSection(c, "网络探测", nil, func() {
-				ui.SidebarItem(c, "probe", nil, "扫描 · ping · telnet")
-			})
-			ui.SidebarSection(c, "收发终端", nil, func() {
-				ui.SidebarItem(c, "serial", nil, "串口")
-				ui.SidebarItem(c, "tcpclient", nil, "TCP 客户端")
-				ui.SidebarItem(c, "tcpserver", nil, "TCP 服务端")
-				ui.SidebarItem(c, "udp", nil, "UDP")
-			})
-			ui.SidebarSection(c, "协议主站", nil, func() {
-				ui.SidebarItem(c, "mqttclient", nil, "MQTT 客户端")
-				ui.SidebarItem(c, "modbusrtu", nil, "Modbus RTU")
-				ui.SidebarItem(c, "modbustcp", nil, "Modbus TCP")
-				ui.SidebarItem(c, "iecmaster", nil, "IEC104 主站")
-			})
-			ui.SidebarSection(c, "服务模拟", nil, func() {
-				ui.SidebarItem(c, "mqttbroker", nil, "MQTT Broker")
-				ui.SidebarItem(c, "modbusslave", nil, "Modbus 从站")
-				ui.SidebarItem(c, "iecslave", nil, "IEC104 从站")
-			})
-		}).Width(200)
-		ui.Column(c).Grow(1).FillHeight().Padding(16).Gap(10).Clip().Children(func() {
+		a.sidebar(c)
+		ui.Column(c).Grow(1).FillHeight().Padding(14, 22, 12, 22).Gap(10).Clip().Children(func() {
 			switch a.page {
 			case "probe":
 				a.probe.view(c, a)

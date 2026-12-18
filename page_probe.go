@@ -202,10 +202,15 @@ func (p *probePage) doTelnet(a *App) {
 }
 
 func (p *probePage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, "网络探测", "局域网扫描、ping 延迟、telnet 端口连通性")
 
+	p.mu.Lock()
+	scanning, done, total, n, scanErr := p.scanning, p.done, p.total, len(p.hosts), p.scanErr
+	pingText, telText := p.pingText, p.telText
+	p.mu.Unlock()
+
 	card(c, func() {
+		cardHead(c, iconScan, "网段扫描")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "网段 (CIDR)", func() { ui.TextInput(c, &p.cidr).Placeholder("192.168.1.0/24").Width(180) })
 			labeled(c, "探测端口（逗号 / 范围）", func() { ui.TextInput(c, &p.ports).Placeholder("22,23,80,443,502").Width(230) })
@@ -213,68 +218,61 @@ func (p *probePage) view(c *ui.Context, a *App) {
 			labeled(c, "并发", func() { ui.TextInput(c, &p.concurrency).Width(70) })
 			action(c, func() { ui.Checkbox(c, &p.usePing, "ICMP ping") })
 			action(c, func() {
-				if ui.Button(c, "填入本机网段").Clicked() {
+				if btn(c, iconWifi, "填入本机网段").Clicked() {
 					if cs := probe.LocalCIDRs(); len(cs) > 0 {
 						p.cidr = cs[0]
 					}
 				}
 			})
-			p.mu.Lock()
-			scanning := p.scanning
-			p.mu.Unlock()
 			action(c, func() {
 				if scanning {
-					if ui.Button(c, "停止扫描").Clicked() {
+					if btn(c, iconStop, "停止扫描").Clicked() {
 						p.stopScan(a)
 					}
-				} else if ui.PrimaryButton(c, "开始扫描").Clicked() {
+				} else if primaryBtn(c, iconSearch, "开始扫描").Clicked() {
 					p.startScan(a)
 				}
 			})
 		})
-		ui.Row(c).Wrap().Gap(14).AlignItems(ui.Center).Children(func() {
-			p.mu.Lock()
-			scanning, done, total, n, scanErr := p.scanning, p.done, p.total, len(p.hosts), p.scanErr
-			p.mu.Unlock()
+		ui.Row(c).Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
 			switch {
 			case scanErr != "":
-				ui.Text(c, scanErr).FontSize(12).TextColor(t.Danger)
+				pill(c, stErr, "参数错误")
+				ui.Text(c, scanErr).FontSize(12).TextColor(colRedDeep)
 			case scanning:
-				ui.Text(c, fmt.Sprintf("扫描中… 已完成 %d / %d，发现 %d 台主机", done, total, n)).FontSize(12).TextColor(t.Warning)
+				pill(c, stInfo, "扫描中")
+				ui.Text(c, fmt.Sprintf("已完成 %d / %d，发现 %d 台主机", done, total, n)).FontSize(12).TextColor(colInkSoft)
 			case n > 0 || total > 0:
-				ui.Text(c, fmt.Sprintf("扫描完成：共 %d 个地址，发现 %d 台主机（ping 或端口可达）", total, n)).FontSize(12).TextColor(t.Success)
+				pill(c, stOk, "扫描完成")
+				ui.Text(c, fmt.Sprintf("共 %d 个地址，发现 %d 台主机（ping 或端口可达）", total, n)).FontSize(12).TextColor(colInkSoft)
 			default:
-				hint(c, "主机存活判定：ICMP ping 有回应，或任一探测端口 TCP 可连接。")
+				ui.Icon(c, iconInfo).Size(13, 13).TextColor(colFaint)
+				ui.Text(c, "主机存活判定：ICMP ping 有回应，或任一探测端口 TCP 可连接。").FontSize(12).TextColor(colMuted)
 			}
 		})
 	})
 
 	card(c, func() {
-		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			labeled(c, "Ping 目标", func() { ui.TextInput(c, &p.pingHost).Width(170) })
+		cardHead(c, iconActivity, "Ping / Telnet 连通性")
+		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+			labeled(c, "Ping 目标", func() { ui.TextInput(c, &p.pingHost).Width(140) })
 			action(c, func() {
-				if ui.Button(c, "Ping").Clicked() {
+				if btn(c, iconActivity, "Ping").Clicked() {
 					p.doPing(a)
 				}
 			})
-			p.mu.Lock()
-			pt := p.pingText
-			p.mu.Unlock()
-			ui.Text(c, pt).FontSize(12)
+			action(c, func() { readout(c, iconWifi, pingText, probeKind(pingText)) })
 
-			ui.Divider(c).Width(1).Height(28)
+			ui.Divider(c).Height(30).Background(colBorder)
 
-			labeled(c, "Telnet 主机", func() { ui.TextInput(c, &p.telHost).Width(170) })
+			labeled(c, "Telnet 主机", func() { ui.TextInput(c, &p.telHost).Width(140) })
 			labeled(c, "端口", func() { ui.TextInput(c, &p.telPort).Width(70) })
 			action(c, func() {
-				if ui.Button(c, "Telnet 检测").Clicked() {
+				if btn(c, iconPlug, "Telnet 检测").Clicked() {
 					p.doTelnet(a)
 				}
 			})
-			p.mu.Lock()
-			tt := p.telText
-			p.mu.Unlock()
-			ui.Text(c, tt).FontSize(12)
+			action(c, func() { readout(c, iconInfo, telText, probeKind(telText)) })
 		})
 	})
 
@@ -282,31 +280,81 @@ func (p *probePage) view(c *ui.Context, a *App) {
 	hosts := append([]probe.Host(nil), p.hosts...)
 	p.mu.Unlock()
 
-	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Row(c).Gap(8).Padding(0, 4, 6, 4).Children(func() {
-			ui.Text(c, "IP 地址").FontSize(12).Bold().Width(140)
-			ui.Text(c, "延迟").FontSize(12).Bold().Width(90)
-			ui.Text(c, "主机名").FontSize(12).Bold().Width(170)
-			ui.Text(c, "开放端口").FontSize(12).Bold().Grow(1)
+	panel(c, iconLayers, "扫描结果", func() {
+		chip(c, fmt.Sprintf("%d 台主机", len(hosts)))
+	}, func() {
+		tableHead(c, func() {
+			th(c, "IP 地址").Width(136)
+			th(c, "延迟").Width(82)
+			th(c, "主机名").Width(156)
+			th(c, "开放端口").Grow(1)
 		})
+		if len(hosts) == 0 {
+			emptyState(c, iconScan, "尚无扫描结果", "填写网段与要探测的端口（如 23 用于 telnet、502 用于 Modbus、1883 用于 MQTT、2404 用于 IEC104），点“开始扫描”。")
+			return
+		}
 		ui.List(c, &p.listState, len(hosts), func(i int) {
 			h := hosts[i]
-			ui.Row(c).Gap(8).Padding(2, 4).Children(func() {
-				ui.Text(c, h.IP).Font("monospace").FontSize(12).Width(140).Selectable()
-				ui.Text(c, latencyText(h.Latency)).FontSize(12).Width(90)
-				name := h.Hostname
-				if name == "" {
-					name = "—"
+			row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Padding(7, 10).Radius(6)
+			row.Children(func() {
+				ui.Text(c, h.IP).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(colInk).Width(136).Selectable()
+				latencyCell(c, h.Latency)
+				if h.Hostname == "" {
+					ui.Text(c, "—").FontSize(12.5).TextColor(colFaint).Width(156)
+				} else {
+					ui.Text(c, h.Hostname).FontSize(12.5).TextColor(colInkSoft).Width(156).SingleLine()
 				}
-				ui.Text(c, name).FontSize(12).Width(170)
-				ui.Text(c, portsText(h.OpenPorts)).FontSize(12).Grow(1)
+				portsCell(c, h.OpenPorts)
 			})
-		}).Grow(1).FillWidth().Children(func() {
-			if len(hosts) == 0 {
-				ui.Text(c, "尚无结果。填写网段与要探测的端口（如 23 用于 telnet、502 用于 Modbus、1883 用于 MQTT、2404 用于 IEC104），点“开始扫描”。").TextColor(t.TextMuted).FontSize(12).Padding(4)
+			if row.Hovered() {
+				row.Background(colField)
 			}
-		})
+		}).Grow(1).FillWidth()
 	})
+}
+
+// latencyCell shows the round-trip time, green for snappy and amber for slow.
+func latencyCell(c *ui.Context, d time.Duration) {
+	ui.Row(c).Width(82).AlignItems(ui.Center).Children(func() {
+		if d <= 0 {
+			ui.Text(c, "—").FontSize(12.5).TextColor(colFaint)
+			return
+		}
+		col := colGreenDeep
+		if d >= 50*time.Millisecond {
+			col = colAmberDeep
+		}
+		ui.Text(c, latencyText(d)).FontSize(12.5).FontWeight(600).TextColor(col).FontFeatures("tnum")
+	})
+}
+
+// portsCell shows open ports as compact accent chips.
+func portsCell(c *ui.Context, ports []int) {
+	ui.Row(c).Grow(1).Wrap().Gap(4).AlignItems(ui.Center).Children(func() {
+		if len(ports) == 0 {
+			ui.Text(c, "仅 ping 可达").FontSize(12).TextColor(colFaint)
+			return
+		}
+		for _, port := range ports {
+			ui.Row(c).Padding(1, 6).Radius(4).Background(ui.Hex("#eaf1ff")).Children(func() {
+				ui.Text(c, strconv.Itoa(port)).Font("monospace").FontSize(11.5).FontWeight(600).TextColor(colAccentDeep)
+			})
+		}
+	})
+}
+
+// probeKind maps a ping/telnet result message to a status colour kind.
+func probeKind(s string) statusKind {
+	switch {
+	case strings.Contains(s, "开放") || strings.Contains(s, "可达，"):
+		return stOk
+	case strings.Contains(s, "尚未"):
+		return stIdle
+	case strings.Contains(s, "…"):
+		return stWarn
+	default:
+		return stErr
+	}
 }
 
 func latencyText(d time.Duration) string {
@@ -317,17 +365,6 @@ func latencyText(d time.Duration) string {
 		return "<1 ms"
 	}
 	return fmt.Sprintf("%.0f ms", float64(d)/float64(time.Millisecond))
-}
-
-func portsText(ports []int) string {
-	if len(ports) == 0 {
-		return "—（仅 ping 可达）"
-	}
-	parts := make([]string, len(ports))
-	for i, port := range ports {
-		parts[i] = strconv.Itoa(port)
-	}
-	return strings.Join(parts, ", ")
 }
 
 func netSplitCIDR(cidr string) (string, string, error) {

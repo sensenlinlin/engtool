@@ -23,23 +23,22 @@ func truncateLine(s string) string {
 	return string(r[:maxLogRunes]) + " …"
 }
 
-// card builds a bordered panel on the theme's surface.
-func card(c *ui.Context, fn func()) {
-	t := c.Theme()
-	ui.Column(c).FillWidth().Padding(10).Gap(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(fn)
-}
-
 // hint is small secondary text.
 func hint(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(12).TextColor(c.Theme().TextMuted)
+	ui.Text(c, text).FontSize(12).TextColor(colMuted)
 }
 
+// pageTitle is the page header: an accent bar beside the title and a muted
+// one-line description of what the page does.
 func pageTitle(c *ui.Context, title, subtitle string) {
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, title).FontSize(18).Bold()
-		if subtitle != "" {
-			hint(c, subtitle)
-		}
+	ui.Row(c).AlignItems(ui.Center).Gap(12).Padding(0, 2, 0, 2).Children(func() {
+		ui.Box(c).Width(4).Height(31).Radius(2).Gradient(ui.Hex("#3b82f6"), colCyan, 180)
+		ui.Column(c).Gap(1).Children(func() {
+			ui.Text(c, title).FontSize(20).FontWeight(700).TextColor(colInk)
+			if subtitle != "" {
+				ui.Text(c, subtitle).FontSize(12.5).TextColor(colMuted)
+			}
+		})
 	})
 }
 
@@ -47,8 +46,8 @@ func pageTitle(c *ui.Context, title, subtitle string) {
 // accessible name and is not painted, so form rows use this for visible
 // captions.
 func labeled(c *ui.Context, caption string, fn func()) {
-	ui.Column(c).Gap(2).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, caption).FontSize(11).TextColor(c.Theme().TextMuted)
+	ui.Column(c).Gap(3).AlignItems(ui.Start).Children(func() {
+		ui.Text(c, caption).FontSize(11.5).FontWeight(500).TextColor(colMuted)
 		fn()
 	})
 }
@@ -58,24 +57,16 @@ func labeled(c *ui.Context, caption string, fn func()) {
 // without a caption reserve the same caption line and a control-height
 // box; otherwise they ride higher than their neighbours.
 func action(c *ui.Context, fn func()) {
-	ui.Column(c).Gap(2).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, " ").FontSize(11)
-		ui.Row(c).AlignItems(ui.Center).MinHeight(28).Children(fn)
+	ui.Column(c).Gap(3).AlignItems(ui.Start).Children(func() {
+		ui.Text(c, " ").FontSize(11.5)
+		ui.Row(c).AlignItems(ui.Center).MinHeight(30).Children(fn)
 	})
 }
 
-// logPanel shows monospaced, selectable log rows in a growing panel.
+// logPanel shows monospaced, selectable log rows in a dark console inside
+// a titled panel.
 func logPanel(c *ui.Context, lines []string, st *ui.ListState, emptyHint string) {
-	t := c.Theme()
-	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.List(c, st, len(lines), func(i int) {
-			ui.Text(c, lines[i]).Font("monospace").FontSize(12).Selectable().Padding(0, 2)
-		}).Grow(1).FillWidth().Children(func() {
-			if len(lines) == 0 {
-				ui.Text(c, emptyHint).TextColor(t.TextMuted).FontSize(12).Padding(4)
-			}
-		})
-	})
+	consolePanel(c, iconTerminal, "收发日志", lines, st, emptyHint)
 }
 
 // termLog caches the rendered rows of a log so a frame only formats when

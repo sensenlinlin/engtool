@@ -319,10 +319,19 @@ func (p *modbusMasterPage) writeCoil(a *App) {
 }
 
 func (p *modbusMasterPage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, p.title(), p.subtitle())
 
+	m := p.current()
+	p.mu.Lock()
+	lastErr := p.lastErr
+	p.mu.Unlock()
+	connIcon := iconGlobe
+	if p.mode == "rtu" {
+		connIcon = iconTable
+	}
+
 	card(c, func() {
+		cardHead(c, connIcon, "连接设置")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			if p.mode == "rtu" {
 				labeled(c, "串口", func() { ui.TextInput(c, &p.portName).Placeholder("COM3").Width(110) })
@@ -335,36 +344,37 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 			}
 			labeled(c, "从站地址", func() { ui.TextInput(c, &p.unit).Width(80) })
 			action(c, func() {
-				if p.current() != nil {
-					if ui.Button(c, "断开").Clicked() {
+				if m != nil {
+					if btn(c, iconStop, "断开").Clicked() {
 						p.disconnect(a)
 					}
-				} else if ui.PrimaryButton(c, "连接").Clicked() {
+				} else if primaryBtn(c, iconPlug, "连接").Clicked() {
 					p.connect(a)
 				}
 			})
-			p.mu.Lock()
-			m := p.master
-			lastErr := p.lastErr
-			p.mu.Unlock()
-			if m != nil {
-				ui.Text(c, "已连接 "+m.Desc()).FontSize(13).TextColor(t.Success)
-			} else {
-				ui.Text(c, "未连接").FontSize(13).TextColor(t.TextMuted)
-			}
-			if lastErr != "" {
-				ui.Text(c, lastErr).FontSize(12).TextColor(t.Danger)
-			}
+			action(c, func() {
+				if m != nil {
+					pill(c, stOk, "已连接 · "+m.Desc())
+				} else {
+					pill(c, stIdle, "未连接")
+				}
+			})
 		})
+		if lastErr != "" {
+			ui.Row(c).FillWidth().Children(func() {
+				ui.Text(c, lastErr).FontSize(12).TextColor(colRedDeep).Grow(1)
+			})
+		}
 	})
 
 	card(c, func() {
+		cardHead(c, iconSliders, "读写操作")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "功能码", func() { ui.Select(c, &p.fcChoice, modbusReadChoices) })
 			labeled(c, "起始地址", func() { ui.TextInput(c, &p.startAddr).Width(90) })
 			labeled(c, "数量", func() { ui.TextInput(c, &p.quantity).Width(70) })
 			action(c, func() {
-				if ui.PrimaryButton(c, "读取").Clicked() {
+				if primaryBtn(c, iconDownload, "读取").Clicked() {
 					p.read(a)
 				}
 			})
@@ -373,13 +383,13 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 			labeled(c, "写入地址", func() { ui.TextInput(c, &p.writeAddr).Width(90) })
 			labeled(c, "写入值 (0~65535 或 0x)", func() { ui.TextInput(c, &p.writeValue).Width(170) })
 			action(c, func() {
-				if ui.Button(c, "写单寄存器 (06)").Clicked() {
+				if btn(c, nil, "写单寄存器 (06)").Clicked() {
 					p.writeRegister(a)
 				}
 			})
 			action(c, func() { ui.Checkbox(c, &p.coilOn, "线圈合 (ON)") })
 			action(c, func() {
-				if ui.Button(c, "写单线圈 (05)").Clicked() {
+				if btn(c, nil, "写单线圈 (05)").Clicked() {
 					p.writeCoil(a)
 				}
 			})
@@ -395,23 +405,24 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 	if title == "" {
 		title = "读取 / 写入结果"
 	}
-	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, title).FontSize(12).Bold().Padding(0, 4, 4, 4)
-		ui.List(c, &p.resultState, len(results), func(i int) {
-			ui.Text(c, results[i]).Font("monospace").FontSize(12).Selectable().Padding(0, 2)
-		}).Grow(1).FillWidth().Children(func() {
+	ui.Column(c).Grow(1).FillWidth().Gap(12).Children(func() {
+		panel(c, iconTable, title, func() { chip(c, fmt.Sprintf("%d 项", len(results))) }, func() {
 			if len(results) == 0 {
-				ui.Text(c, "尚无结果。连接后选择功能码、起始地址与数量，点“读取”。").TextColor(t.TextMuted).FontSize(12).Padding(4)
+				emptyState(c, iconTable, "尚无结果", "连接后选择功能码、起始地址与数量，点“读取”。")
+				return
 			}
+			ui.List(c, &p.resultState, len(results), func(i int) {
+				row := ui.Row(c).FillWidth().AlignItems(ui.Center).Padding(3, 8).Radius(6)
+				row.Children(func() {
+					ui.Text(c, results[i]).Font("monospace").FontSize(12).TextColor(colInk).Selectable().Grow(1)
+				})
+				if row.Hovered() {
+					row.Background(colField)
+				}
+			}).Grow(1).FillWidth()
 		})
-		ui.Divider(c)
-		ui.Text(c, "通讯帧日志（TX 请求 / RX 响应，RTU 含 CRC，TCP 含 MBAP）").FontSize(12).Bold().Padding(0, 4, 4, 4)
-		ui.List(c, &p.logState, len(logs), func(i int) {
-			ui.Text(c, strings.TrimRight(logs[i], "\n")).Font("monospace").FontSize(12).Selectable().Padding(0, 2)
-		}).Grow(1).FillWidth().Children(func() {
-			if len(logs) == 0 {
-				ui.Text(c, "尚无通讯记录。").TextColor(t.TextMuted).FontSize(12).Padding(4)
-			}
+		panel(c, iconTerminal, "通讯帧日志", func() { chip(c, fmt.Sprintf("%d 条", len(logs))) }, func() {
+			console(c, logs, &p.logState, "尚无通讯记录。连接并读写后，TX 请求帧与 RX 响应帧会显示在这里。")
 		})
 	})
 }
@@ -641,10 +652,10 @@ func (p *modbusSlavePage) writeCoil(a *App) {
 }
 
 func (p *modbusSlavePage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, "Modbus 从站模拟", "Modbus TCP / RTU 从站，100 个线圈/离散量/保持寄存器/输入寄存器，配合主站页或其他主站联调")
 
 	card(c, func() {
+		cardHead(c, iconCpu, "从站设置")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "从站类型", func() { ui.Segmented(c, &p.mode, "Modbus TCP", "Modbus RTU") })
 			if p.mode == 0 {
@@ -659,38 +670,41 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 			labeled(c, "从站地址", func() { ui.TextInput(c, &p.unit).Width(80) })
 			action(c, func() {
 				if p.running() {
-					if ui.Button(c, "停止从站").Clicked() {
+					if btn(c, iconStop, "停止从站").Clicked() {
 						p.stop(a)
 					}
-				} else {
-					if ui.PrimaryButton(c, "启动从站").Clicked() {
-						p.start(a)
-					}
+				} else if primaryBtn(c, iconPlay, "启动从站").Clicked() {
+					p.start(a)
 				}
 			})
-			if p.running() {
-				ui.Text(c, "运行中").FontSize(13).TextColor(t.Success)
-			} else {
-				ui.Text(c, "未启动").FontSize(13).TextColor(t.TextMuted)
-			}
-			if p.lastErr != "" {
-				ui.Text(c, p.lastErr).FontSize(12).TextColor(t.Danger)
-			}
+			action(c, func() {
+				if p.running() {
+					pill(c, stOk, "运行中")
+				} else {
+					pill(c, stIdle, "未启动")
+				}
+			})
 		})
-		hint(c, "模拟区初值：输入寄存器 [i]=i，其余为 0。TCP 从站应答任意从站地址；RTU 从站的从站地址填 0 应答所有地址。")
+		if p.lastErr != "" {
+			ui.Row(c).FillWidth().Children(func() {
+				ui.Text(c, p.lastErr).FontSize(12).TextColor(colRedDeep).Grow(1)
+			})
+		}
+		note(c, iconInfo, "模拟区初值：输入寄存器 [i]=i，其余为 0。TCP 从站应答任意从站地址；RTU 从站的从站地址填 0 应答所有地址。")
 	})
 
 	card(c, func() {
+		cardHead(c, iconSliders, "修改模拟区")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "修改地址", func() { ui.TextInput(c, &p.writeAddr).Width(90) })
 			labeled(c, "值 (0~65535 或 0x)", func() { ui.TextInput(c, &p.writeValue).Width(160) })
 			action(c, func() {
-				if ui.Button(c, "写保持寄存器").Clicked() {
+				if btn(c, nil, "写保持寄存器").Clicked() {
 					p.writeHolding(a)
 				}
 			})
 			action(c, func() {
-				if ui.Button(c, "写线圈 (值非 0 = 合)").Clicked() {
+				if btn(c, nil, "写线圈 (值非 0 = 合)").Clicked() {
 					p.writeCoil(a)
 				}
 			})
@@ -705,41 +719,75 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 	coils, discrete, holding, input := p.bank.Snapshot()
 	n := len(holding)
 
-	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			labeled(c, "模拟数据区", func() { ui.Segmented(c, &p.area, "线圈", "离散输入", "保持寄存器", "输入寄存器") })
-			hint(c, fmt.Sprintf("共 %d 个点，地址 0~%d", n, n-1))
+	panelGrow(c, 2, iconLayers, "模拟数据区", func() {
+		chip(c, fmt.Sprintf("%d 个点 · 地址 0~%d", n, n-1))
+	}, func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			ui.Segmented(c, &p.area, "线圈", "离散输入", "保持寄存器", "输入寄存器")
 		})
-		ui.List(c, nil, n, func(i int) {
-			switch p.area {
-			case 0, 1:
+		switch p.area {
+		case 0, 1:
+			tableHead(c, func() {
+				th(c, "地址").Width(70)
+				th(c, "状态").Width(120)
+				th(c, "值").Grow(1)
+			})
+			ui.List(c, nil, n, func(i int) {
 				v := coils[i]
 				if p.area == 1 {
 					v = discrete[i]
 				}
-				state := "OFF (0)"
-				if v {
-					state = "ON (1)"
-				}
-				ui.Row(c).Gap(12).Padding(1, 4).Children(func() {
-					ui.Text(c, fmt.Sprintf("%4d", i)).Font("monospace").FontSize(12).Width(60)
-					ui.Text(c, state).Font("monospace").FontSize(12).Width(120)
+				row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Padding(3, 10).Radius(6)
+				row.Children(func() {
+					ui.Text(c, fmt.Sprintf("%4d", i)).Font("monospace").FontSize(12).TextColor(colMuted).Width(70)
+					ui.Row(c).Width(120).Children(func() { coilPill(c, v) })
+					if v {
+						ui.Text(c, "1").Font("monospace").FontSize(12).TextColor(colInkSoft).Grow(1)
+					} else {
+						ui.Text(c, "0").Font("monospace").FontSize(12).TextColor(colMuted).Grow(1)
+					}
 				})
-			case 2, 3:
+				if row.Hovered() {
+					row.Background(colField)
+				}
+			}).Grow(1).FillWidth()
+		default:
+			tableHead(c, func() {
+				th(c, "地址").Width(70)
+				th(c, "十六进制").Width(100)
+				th(c, "十进制").Width(80)
+				th(c, "二进制").Grow(1)
+			})
+			ui.List(c, nil, n, func(i int) {
 				v := holding[i]
 				if p.area == 3 {
 					v = input[i]
 				}
-				ui.Row(c).Gap(12).Padding(1, 4).Children(func() {
-					ui.Text(c, fmt.Sprintf("%4d", i)).Font("monospace").FontSize(12).Width(60)
-					ui.Text(c, fmt.Sprintf("0x%04X  %5d  %016b", v, v, v)).Font("monospace").FontSize(12).Selectable()
+				row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Padding(3, 10).Radius(6)
+				row.Children(func() {
+					ui.Text(c, fmt.Sprintf("%4d", i)).Font("monospace").FontSize(12).TextColor(colMuted).Width(70)
+					ui.Text(c, fmt.Sprintf("0x%04X", v)).Font("monospace").FontSize(12).FontWeight(600).TextColor(colAccentDeep).Width(100)
+					ui.Text(c, fmt.Sprintf("%d", v)).Font("monospace").FontSize(12).TextColor(colInk).Width(80)
+					ui.Text(c, fmt.Sprintf("%016b", v)).Font("monospace").FontSize(12).TextColor(colMuted).Grow(1).Selectable()
 				})
-			}
-		}).Grow(1).FillWidth()
+				if row.Hovered() {
+					row.Background(colField)
+				}
+			}).Grow(1).FillWidth()
+		}
 	})
 
 	p.mu.Lock()
 	logs := append([]string(nil), p.logs...)
 	p.mu.Unlock()
-	logPanel(c, logs, &p.logState, "尚无通讯记录。启动从站后，主站的请求帧、应答帧和处理结果会显示在这里。")
+	consolePanel(c, iconTerminal, "通讯日志", logs, &p.logState, "尚无通讯记录。启动从站后，主站的请求帧、应答帧和处理结果会显示在这里。")
+}
+
+// coilPill shows a coil or discrete input's ON/OFF state as a capsule.
+func coilPill(c *ui.Context, on bool) {
+	if on {
+		pill(c, stOk, "ON · 1")
+	} else {
+		pill(c, stIdle, "OFF · 0")
+	}
 }

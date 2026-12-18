@@ -18,8 +18,8 @@ func main() {
 			Title:     "EngTool 工程调试工具",
 			Width:     1280,
 			Height:    820,
-			MinWidth:  1040,
-			MinHeight: 660,
+			MinWidth:  1180,
+			MinHeight: 740,
 			StateKey:  "main",
 			Content:   ui.View(a.view),
 		})

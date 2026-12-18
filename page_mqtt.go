@@ -156,41 +156,45 @@ func (p *mqttClientPage) log(text string) {
 }
 
 func (p *mqttClientPage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, "MQTT 客户端", "连接 Broker、订阅主题、发布消息并查看收到的报文")
 
+	connected := p.client.Connected()
 	card(c, func() {
-		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			labeled(c, "协议", func() { ui.Select(c, &p.proto, mqttProtocols).Width(96) })
-			labeled(c, "Broker 地址（主机[:端口]）", func() { ui.TextInput(c, &p.broker).Placeholder("127.0.0.1:1883").Width(200) })
-			labeled(c, "Client ID", func() { ui.TextInput(c, &p.clientID).Width(150) })
-			labeled(c, "用户名（可选）", func() { ui.TextInput(c, &p.username).Width(110) })
-			labeled(c, "密码（可选）", func() { ui.TextInput(c, &p.password).Width(110) })
+		cardHead(c, iconRadio, "Broker 连接")
+		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+			labeled(c, "协议", func() { ui.Select(c, &p.proto, mqttProtocols).Width(88) })
+			labeled(c, "Broker 地址（主机[:端口]）", func() { ui.TextInput(c, &p.broker).Placeholder("127.0.0.1:1883").Width(180) })
+			labeled(c, "Client ID", func() { ui.TextInput(c, &p.clientID).Width(130) })
+			labeled(c, "用户名（可选）", func() { ui.TextInput(c, &p.username).Width(96) })
+			labeled(c, "密码（可选）", func() { ui.TextInput(c, &p.password).Width(96) })
 			action(c, func() {
-				if p.client.Connected() {
-					if ui.Button(c, "断开").Clicked() {
+				if connected {
+					if btn(c, iconStop, "断开").Clicked() {
 						p.client.Disconnect()
 						p.log("SYS 已断开")
 					}
-				} else if ui.PrimaryButton(c, "连接").Clicked() {
+				} else if primaryBtn(c, iconPlug, "连接").Clicked() {
 					p.connect(a)
 				}
 			})
-			if p.client.Connected() {
-				ui.Text(c, "已连接").FontSize(13).TextColor(t.Success)
-			} else {
-				ui.Text(c, "未连接").FontSize(13).TextColor(t.TextMuted)
-			}
+			action(c, func() {
+				if connected {
+					pill(c, stOk, "已连接")
+				} else {
+					pill(c, stIdle, "未连接")
+				}
+			})
 		})
-		hint(c, "协议：tcp 默认 1883、ssl 8883、ws 8083、wss 8084；地址填 主机[:端口][/路径]，WebSocket 默认路径 /mqtt，也可直接粘贴完整 URL。")
+		note(c, iconInfo, "协议：tcp 默认 1883、ssl 8883、ws 8083、wss 8084；地址填 主机[:端口][/路径]，WebSocket 默认路径 /mqtt，也可直接粘贴完整 URL。")
 	})
 
 	card(c, func() {
-		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			labeled(c, "订阅主题", func() { ui.TextInput(c, &p.subTopic).Placeholder("bench/#").Width(190) })
-			labeled(c, "QoS", func() { ui.Select(c, &p.subQoS, []string{"0", "1", "2"}) })
+		cardHead(c, iconMessage, "订阅与发布")
+		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+			labeled(c, "订阅主题", func() { ui.TextInput(c, &p.subTopic).Placeholder("bench/#").Width(170) })
+			labeled(c, "QoS", func() { ui.Select(c, &p.subQoS, []string{"0", "1", "2"}).Width(72) })
 			action(c, func() {
-				if ui.Button(c, "订阅").Clicked() {
+				if btn(c, iconPlus, "订阅").Clicked() {
 					qos, _ := strconv.Atoi(p.subQoS)
 					if err := p.client.Subscribe(strings.TrimSpace(p.subTopic), byte(qos)); err != nil {
 						p.log("ERR 订阅失败: " + err.Error())
@@ -200,14 +204,15 @@ func (p *mqttClientPage) view(c *ui.Context, a *App) {
 				}
 			})
 		})
-		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			labeled(c, "发布主题", func() { ui.TextInput(c, &p.pubTopic).Placeholder("bench/test").Width(190) })
-			labeled(c, "QoS", func() { ui.Select(c, &p.pubQoS, []string{"0", "1", "2"}) })
+		ui.Divider(c).Background(colBorderSoft)
+		ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+			labeled(c, "发布主题", func() { ui.TextInput(c, &p.pubTopic).Placeholder("bench/test").Width(170) })
+			labeled(c, "QoS", func() { ui.Select(c, &p.pubQoS, []string{"0", "1", "2"}).Width(72) })
 			action(c, func() { ui.Checkbox(c, &p.retain, "保留消息") })
 			labeled(c, "内容格式", func() { ui.Segmented(c, &p.pubMode, "ASCII", "HEX") })
-			labeled(c, "发布内容", func() { ui.TextInput(c, &p.pubPayload).Width(260) })
+			labeled(c, "发布内容", func() { ui.TextInput(c, &p.pubPayload).Width(210) })
 			action(c, func() {
-				if ui.PrimaryButton(c, "发布").Clicked() {
+				if primaryBtn(c, iconSend, "发布").Clicked() {
 					p.publish(a)
 				}
 			})
@@ -219,26 +224,34 @@ func (p *mqttClientPage) view(c *ui.Context, a *App) {
 	lines := append([]string(nil), p.logs...)
 	p.mu.Unlock()
 
-	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, fmt.Sprintf("收到的消息（%d）", len(msgs))).FontSize(12).Bold().Padding(0, 4, 4, 4)
-		ui.List(c, &p.msgState, len(msgs), func(i int) {
-			m := msgs[i]
-			ret := ""
-			if m.Retained {
-				ret = " [retained]"
-			}
-			ui.Text(c, fmt.Sprintf("%s  %-18s QoS%d%s  %s", m.Time.Format("15:04:05.000"), m.Topic, m.QoS, ret, truncateLine(payloadText(m.Payload)))).
-				Font("monospace").FontSize(12).Selectable().Padding(0, 2)
-		}).Grow(1).FillWidth().Children(func() {
+	ui.Column(c).Grow(1).FillWidth().Gap(12).Children(func() {
+		panel(c, iconLayers, "收到的消息", func() { chip(c, fmt.Sprintf("%d 条", len(msgs))) }, func() {
 			if len(msgs) == 0 {
-				ui.Text(c, "尚无消息。连接并订阅主题后，Broker 推送或本页发布的消息会显示在这里。").TextColor(t.TextMuted).FontSize(12).Padding(4)
+				emptyState(c, iconMessage, "尚无消息", "连接并订阅主题后，Broker 推送或本页发布的消息会显示在这里。")
+				return
 			}
+			ui.List(c, &p.msgState, len(msgs), func(i int) {
+				m := msgs[i]
+				row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Padding(4, 6).Radius(6)
+				row.Children(func() {
+					ui.Text(c, m.Time.Format("15:04:05.000")).Font("monospace").FontSize(12).TextColor(colFaint).Width(96)
+					ui.Text(c, m.Topic).Font("monospace").FontSize(12).FontWeight(600).TextColor(colAccentDeep).MaxWidth(220).SingleLine()
+					ui.Row(c).Padding(0, 6).Radius(4).Background(colField).Children(func() {
+						ui.Text(c, fmt.Sprintf("QoS%d", m.QoS)).Font("monospace").FontSize(11).FontWeight(600).TextColor(colMuted)
+					})
+					if m.Retained {
+						ui.Row(c).Padding(0, 6).Radius(4).Background(ui.RGBA(217, 119, 6, 0.13)).Children(func() {
+							ui.Text(c, "retained").Font("monospace").FontSize(11).FontWeight(600).TextColor(colAmberDeep)
+						})
+					}
+					ui.Text(c, truncateLine(payloadText(m.Payload))).Font("monospace").FontSize(12).TextColor(colInkSoft).Grow(1).SingleLine()
+				})
+				if row.Hovered() {
+					row.Background(colField)
+				}
+			}).Grow(1).FillWidth()
 		})
-		ui.Divider(c)
-		ui.Text(c, "连接与操作日志").FontSize(12).Bold().Padding(0, 4, 4, 4)
-		ui.List(c, &p.logState, len(lines), func(i int) {
-			ui.Text(c, strings.TrimRight(lines[i], "\n")).Font("monospace").FontSize(12).Selectable().Padding(0, 2)
-		}).Grow(1).FillWidth()
+		consolePanel(c, iconTerminal, "连接与操作日志", lines, &p.logState, "尚无日志。连接 Broker 后的状态变化与错误会显示在这里。")
 	})
 }
 
@@ -308,16 +321,20 @@ func newMQTTBrokerPage(a *App) *mqttBrokerPage {
 }
 
 func (p *mqttBrokerPage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, "MQTT Broker", "内置 MQTT 3.1.1/5.0 Broker（mochi-mqtt），现场联调时给设备或客户端当服务端")
 
+	running := p.broker.Running()
+	p.mu.Lock()
+	lastErr := p.lastErr
+	p.mu.Unlock()
+
 	card(c, func() {
+		cardHead(c, iconRadio, "Broker 设置")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "监听端口", func() { ui.TextInput(c, &p.port).Placeholder("1883").Width(100) })
-			running := p.broker.Running()
 			action(c, func() {
 				if running {
-					if ui.Button(c, "停止 Broker").Clicked() {
+					if btn(c, iconStop, "停止 Broker").Clicked() {
 						if err := p.broker.Stop(); err != nil {
 							p.mu.Lock()
 							p.lastErr = err.Error()
@@ -325,7 +342,7 @@ func (p *mqttBrokerPage) view(c *ui.Context, a *App) {
 						}
 						a.touch()
 					}
-				} else if ui.PrimaryButton(c, "启动 Broker").Clicked() {
+				} else if primaryBtn(c, iconPlay, "启动 Broker").Clicked() {
 					port, err := strconv.Atoi(strings.TrimSpace(p.port))
 					if err != nil {
 						err = fmt.Errorf("端口无效: %q", p.port)
@@ -342,23 +359,24 @@ func (p *mqttBrokerPage) view(c *ui.Context, a *App) {
 					a.touch()
 				}
 			})
-			if running {
-				ui.Text(c, fmt.Sprintf("运行中 · 监听 :%d（允许匿名连接）", p.broker.Port())).FontSize(13).TextColor(t.Success)
-			} else {
-				ui.Text(c, "已停止").FontSize(13).TextColor(t.TextMuted)
-			}
-			p.mu.Lock()
-			lastErr := p.lastErr
-			p.mu.Unlock()
-			if lastErr != "" {
-				ui.Text(c, lastErr).FontSize(12).TextColor(t.Danger)
-			}
+			action(c, func() {
+				if running {
+					pill(c, stOk, fmt.Sprintf("运行中 · 监听 :%d", p.broker.Port()))
+				} else {
+					pill(c, stIdle, "已停止")
+				}
+			})
 		})
-		hint(c, "本页启动的 Broker 监听所有网卡的指定端口，不校验用户名密码；停止后释放端口。配合“MQTT 客户端”页（协议选 tcp、地址填 127.0.0.1:端口）即可自测。")
+		if lastErr != "" {
+			ui.Row(c).FillWidth().Children(func() {
+				ui.Text(c, lastErr).FontSize(12).TextColor(colRedDeep).Grow(1)
+			})
+		}
+		note(c, iconInfo, "本页启动的 Broker 监听所有网卡的指定端口，不校验用户名密码；停止后释放端口。配合“MQTT 客户端”页（协议选 tcp、地址填 127.0.0.1:端口）即可自测。")
 	})
 
 	p.mu.Lock()
 	lines := append([]string(nil), p.logs...)
 	p.mu.Unlock()
-	logPanel(c, lines, &p.logState, "尚未启动。填写端口后点“启动 Broker”。")
+	consolePanel(c, iconTerminal, "Broker 日志", lines, &p.logState, "尚未启动。填写端口后点“启动 Broker”。")
 }

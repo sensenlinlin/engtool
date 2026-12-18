@@ -4,9 +4,9 @@
 
 三个平台都可以查看代码、下载 Release、提交问题：
 
-- **AtomGit**：<https://atomgit.com/sensenlin91/engtool>（Release：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.1>）
-- **Gitee**：<https://gitee.com/sensenlin/engtool>（Release：<https://gitee.com/sensenlin/engtool/releases/tag/v0.1.1>）
-- **GitHub**：<https://github.com/sensenlinlin/engtool>（Release：<https://github.com/sensenlinlin/engtool/releases/tag/v0.1.1>）
+- **AtomGit**：<https://atomgit.com/sensenlin91/engtool>（Release：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.0>）
+- **Gitee**：<https://gitee.com/sensenlin/engtool>（Release：<https://gitee.com/sensenlin/engtool/releases/tag/v0.2.0>）
+- **GitHub**：<https://github.com/sensenlinlin/engtool>（Release：<https://github.com/sensenlinlin/engtool/releases/tag/v0.2.0>）
 
 > 问题反馈：在任一平台的 Issues 提交即可（附版本、页面、复现步骤与日志）；维护者每天 09:30 定时查看三个平台的 Issue 并修复，修复后同步更新代码、文档与 Wiki。
 
@@ -21,10 +21,10 @@
 | ![网络探测](docs/screenshots/01-probe.png) | ![TCP 客户端](docs/screenshots/02-terminal.png) |
 | MQTT 客户端（协议下拉 tcp / ssl / ws / wss） | Modbus TCP 主站 |
 | ![MQTT 客户端](docs/screenshots/03-mqtt.png) | ![Modbus TCP 主站](docs/screenshots/04-modbus.png) |
-| IEC104 主站（总召唤 / 遥控 / 点表） | IEC104 从站模拟 |
-| ![IEC104 主站](docs/screenshots/05-iec104.png) | ![IEC104 从站模拟](docs/screenshots/06-simulator.png) |
+| IEC104 主站（总召唤 / 遥控 / 点表） | Modbus 从站模拟（模拟数据区） |
+| ![IEC104 主站](docs/screenshots/05-iec104.png) | ![Modbus 从站模拟](docs/screenshots/06-simulator.png) |
 
-> 截图由 `ui.Tester` 无窗口渲染（1280×820）生成，与实际界面一致；重新生成：`ENGTOOL_PREVIEW_DIR=docs/screenshots go test -run TestRenderPreviews .`。
+> 截图由 `ui.Tester` 无窗口渲染（1280×820）生成，与实际界面一致；重新生成：`ENGTOOL_PREVIEW_FILLED=<目录> go test -run TestRenderFilledPreviews .`，再把 `*_filled.png` 命名到 `docs/screenshots/01-probe.png` 等文件名。
 
 ## 功能一览
 
@@ -41,17 +41,17 @@
 
 ## 下载安装
 
-三平台同步发布 `v0.1.1`，附件一致：
+三平台同步发布 `v0.2.0`，附件一致：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows | `engtool-setup-0.1.1-amd64.exe` | 安装版（推荐，约 5 MB） |
+| Windows | `engtool-setup-0.2.0-amd64.exe` | 安装版（推荐，约 5 MB） |
 | | `EngTool.exe` | 便携版，双击即用（约 15 MB，无运行时依赖） |
-| | `EngTool-v0.1.1-windows-amd64-portable.zip` | 便携版 + 安装包 + README 打包 |
-| macOS | `EngTool-0.1.1-darwin-universal.zip` | 通用版 `.app`（Apple Silicon + Intel，macOS 12+）。未签名/未公证：首次需右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
-| Linux | `engtool-0.1.1-linux-amd64.tar.gz` | 可执行文件 + 桌面入口，解压即可运行（`./engtool`） |
-| | `engtool_0.1.1_amd64.deb` | Debian / Ubuntu 安装包（`sudo dpkg -i`） |
-| | `engtool-0.1.1-1.x86_64.rpm` | Fedora / RHEL 系安装包（`sudo rpm -i`） |
+| | `EngTool-v0.2.0-windows-amd64-portable.zip` | 便携版 + 安装包 + README 打包 |
+| macOS | `EngTool-0.2.0-darwin-universal.zip` | 通用版 `.app`（Apple Silicon + Intel，macOS 12+）。未签名/未公证：首次需右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
+| Linux | `engtool-0.2.0-linux-amd64.tar.gz` | 可执行文件 + 桌面入口，解压即可运行（`./engtool`） |
+| | `engtool_0.2.0_amd64.deb` | Debian / Ubuntu 安装包（`sudo dpkg -i`） |
+| | `engtool-0.2.0-1.x86_64.rpm` | Fedora / RHEL 系安装包（`sudo rpm -i`） |
 
 - 下载地址：上述三个平台的 Release 页任选其一。
 - 校验：每个 Release 页列出 SHA-256；Windows 可用 `Get-FileHash <文件> -Algorithm SHA256` 或 `certutil -hashfile <文件> SHA256`，Linux/macOS 用 `sha256sum`。
@@ -111,9 +111,10 @@ Wiki 维护规则：`wiki/` 是 Wiki 的单一事实来源；任何改动功能�
 
 ```
 engtool/
-├── main.go / app.go        入口、窗口、侧栏导航、80ms 节流重绘
+├── main.go / app.go        入口、窗口（最小 1180×740）、深色品牌侧栏、80ms 节流重绘
+├── theme.go / icons.go     设计令牌与浅色工作台主题、卡片/面板/状态胶囊/深色控制台、24px 线性 SVG 图标
 ├── page_*.go               各页面视图与交互（Native UI，纯 Go）
-├── helpers.go / logring.go UI 辅助（含 labeled/action 对齐）、TCP 服务端日志环
+├── helpers.go / logring.go labeled/action 对齐与 termLog 缓存、TCP 服务端日志环
 ├── internal/
 │   ├── codec/              ASCII(转义) / HEX 编解码
 │   ├── link/               Link 抽象：串口、TCP 客户端、TCP 服务端、UDP
@@ -144,7 +145,7 @@ engtool/
 - 新协议实现放在 `internal/proto/<name>`，并提供环回测试（主站 ↔ 从站或本地监听）
 - 修改界面或功能时，同一次提交内同步更新 `docs/`、`wiki/` 与 `README`/`README.en.md`
 - 问题反馈：AtomGit / Gitee / GitHub 三个平台的 Issues 均可，定时任务每天 09:30 检查并修复
-- 截图更新：`ENGTOOL_PREVIEW_DIR=docs/screenshots go test -run TestRenderPreviews .`（再重命名到 `01-probe.png` 等文件名即可）
+- 截图更新：`ENGTOOL_PREVIEW_FILLED=<目录> go test -run TestRenderFilledPreviews .` 生成带示例数据的页面截图（空状态页面用 `ENGTOOL_PREVIEW_DIR=<目录> go test -run TestRenderPreviews .`），再命名到 `01-probe.png` 等文件名
 - 需要改文档时英文 README 同步更新
 
 ## License

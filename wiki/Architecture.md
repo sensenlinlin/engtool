@@ -11,9 +11,11 @@
 ## 目录
 
 ```
-main.go / app.go      入口、窗口、侧栏、touch 节流重绘
+main.go / app.go      入口、窗口（最小 1180×740）、深色品牌侧栏、touch 节流重绘
+theme.go / icons.go   设计令牌与浅色工作台主题、卡片/面板/状态胶囊/深色控制台、24px 线性 SVG 图标
 page_*.go             12 个页面视图与交互
-helpers.go             card / hint / logPanel / termLog 等
+helpers.go             labeled/action 对齐、pageTitle、logPanel、termLog 等
+preview*_test.go      ui.Tester 无窗口截图渲染（空状态 / 带示例数据）
 logring.go            TCP 服务端页的日志环（含存盘）
 internal/codec        ASCII(转义) 与 HEX
 internal/link         Link 接口 + Serial / TCPClient / TCPServer / UDP
@@ -52,6 +54,14 @@ TCP 服务端是监听型，不实现 Link，独立提供 `Start/Stop/Clients/Se
 - 页面日志用 `termLog` 缓存格式化结果，仅当 `Revision()` 或显示模式变化才重算；`ui.List` 只渲染可见行并 `FollowEnd`。
 - 长耗时动作（连接、读取、遥控等）放 goroutine，结果写回锁保护的状态后 `touch`。
 
+### 界面与主题
+
+- 根视图每帧 `c.SetTheme(appTheme())`，把冷灰画布、浅色输入底、蓝色强调色、圆角 8、间距 4 写入主题，内置控件统一跟随；自定义配色集中在 `theme.go` 的 `col*` 令牌。
+- 侧栏为自绘深蓝渐变列（`sidebar()`/`sideItem()`）：品牌徽标、四组 12 页（`navGroups`）、线性图标；当前页是蓝色渐变胶囊 + 投影，悬停项 `Hovered()` 叠浅色，`OnClick` 写 `App.page`。
+- 复用组件：`card`/`cardHead`（白底细边双层投影的表单卡片）、`panel`/`panelGrow`（带图标标题、计数 chip 与分割线的数据面板，可分配剩余高度）、`console`/`consolePanel`（深色圆角日志控制台）、`pill`（语义色状态胶囊）、`chip`/`readout`/`note`/`emptyState`/`tableHead`/`btn`/`primaryBtn`。
+- 图标在 `icons.go`：`mustSVG()` 包裹 24×24 线性 SVG（`stroke="currentColor"`），用 `ui.Icon(c, ic).Size(n, n).TextColor(...)` 着色缩放。
+- 新增页面请在 1180×740（窗口最小尺寸）下用 `ui.NewTester` 验证不裁切。
+
 ### 探测
 
 存活 = ICMP ping 或任一 TCP 端口可连；ping 优先 pro-bing 的非特权实现，失败回退系统 `ping`（解析 `time=/时间=`），因此中文 Windows 也能用。Telnet 探测额外读取首包横幅。
@@ -77,6 +87,7 @@ go vet ./...
 
 - 协议包都有环回测试（主站 ↔ 从站 / 本地监听）。
 - UI 测试覆盖：12 个页面渲染、侧栏点击切换、TCP 客户端真实回显并在渲染结果中出现 `RX ...` 行。
+- 预览渲染（跳过除非设置环境变量）：`ENGTOOL_PREVIEW_DIR` 渲染各页空状态；`ENGTOOL_PREVIEW_FILLED` 渲染带示例数据的截图（探测结果、真实回环收发日志、MQTT 消息、Modbus 读写与从站数据、IEC104 总召唤点表）。
 
 ## 扩展步骤
 
@@ -88,7 +99,7 @@ go vet ./...
 
 - 版本号见 `mygo.json`；`go tool mygo build` 产出当前平台产物，`-platform windows/amd64,darwin/universal,linux/amd64` 一次产出三平台：Windows（exe / 安装包 / 便携 zip）、macOS 通用 `EngTool.app`（打包为 zip）、Linux（tar.gz / deb / rpm）。
 - 发版同步更新 `wiki/Changelog.md`、`README.md`、`README.en.md` 与 `docs/`；在 AtomGit / Gitee / GitHub 三个仓库发布 Release 并上传同一批附件（三个平台均可查看与提 Issue）。
-- 界面截图由 `ENGTOOL_PREVIEW_DIR=<目录> go test -run TestRenderPreviews .` 无窗口渲染生成，保存在 `docs/screenshots/` 并由 README 引用。
+- 界面截图由 `ENGTOOL_PREVIEW_FILLED=<目录> go test -run TestRenderFilledPreviews .` 无窗口渲染（带示例数据），按 `01-probe.png` … `06-simulator.png` 保存到 `docs/screenshots/` 并由 README 引用。
 
 ## 文档与 Wiki 同步（强制）
 

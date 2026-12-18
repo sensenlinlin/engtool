@@ -3,8 +3,8 @@
 EngTool 是面向工程现场调试的 Windows 桌面工具箱（Go + MyGo 原生 UI，单个 exe）：局域网扫描与 ping/telnet、串口 / TCP / UDP 原始收发、MQTT / Modbus / IEC104 主站与从站模拟。
 
 - 仓库（三个平台均可查看代码、下载 Release、提交 Issue）：AtomGit <https://atomgit.com/sensenlin91/engtool> ｜ Gitee <https://gitee.com/sensenlin/engtool> ｜ GitHub <https://github.com/sensenlinlin/engtool>
-- 下载：三平台 Release 同步发布 `v0.1.1` — Windows（安装包 / 便携 exe / 便携 zip）、macOS（`EngTool-0.1.1-darwin-universal.zip` 通用版）、Linux（tar.gz / deb / rpm）
-- 界面截图：仓库 `docs/screenshots/`（README 顶部展示 6 张：网络探测、收发终端、MQTT、Modbus、IEC104 主站与从站）
+- 下载：三平台 Release 同步发布 `v0.2.0` — Windows（安装包 / 便携 exe / 便携 zip）、macOS（`EngTool-0.2.0-darwin-universal.zip` 通用版）、Linux（tar.gz / deb / rpm）
+- 界面：深色品牌侧栏 + 浅色工作区卡片、暗色日志控制台、语义色状态胶囊（v0.2.0 起）；截图见仓库 `docs/screenshots/`（README 顶部展示 6 张：网络探测、TCP 客户端、MQTT、Modbus 主站、IEC104 主站、Modbus 从站模拟）
 - 问题反馈：在任一平台提交 Issue（每天 09:30 定时查看三个平台并修复）
 - 源码内文档：`README.md`（中文）、`README.en.md`（English）、`docs/使用手册.md`、`docs/开发说明.md`
 

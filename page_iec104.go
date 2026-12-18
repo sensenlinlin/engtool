@@ -180,7 +180,6 @@ func (p *iecMasterPage) command(a *App) {
 }
 
 func (p *iecMasterPage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, "IEC104 主站", "IEC 60870-5-104 控制站：STARTDT、总召唤、单点遥控、TESTFR，解析遥信/遥测")
 
 	m := p.current()
@@ -190,50 +189,63 @@ func (p *iecMasterPage) view(c *ui.Context, a *App) {
 	p.mu.Unlock()
 
 	card(c, func() {
+		cardHead(c, iconZap, "连接与操作")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "从站地址", func() { ui.TextInput(c, &p.addr).Placeholder("127.0.0.1:2404").Width(190) })
 			labeled(c, "公共地址 CA", func() { ui.TextInput(c, &p.ca).Width(80) })
 			action(c, func() {
 				if m != nil {
-					if ui.Button(c, "断开").Clicked() {
+					if btn(c, iconStop, "断开").Clicked() {
 						p.disconnect(a)
 					}
-				} else if ui.PrimaryButton(c, "连接").Clicked() {
+				} else if primaryBtn(c, iconPlug, "连接").Clicked() {
 					p.connect(a)
+				}
+			})
+			action(c, func() {
+				switch {
+				case m != nil:
+					pill(c, stOk, "已连接 · "+m.Addr())
+				case dialing:
+					pill(c, stWarn, "连接中")
+				default:
+					pill(c, stIdle, "未连接")
 				}
 			})
 			if m != nil {
 				action(c, func() {
-					if ui.PrimaryButton(c, "总召唤").Clicked() {
+					if primaryBtn(c, iconDownload, "总召唤").Clicked() {
 						p.interrogate(a)
 					}
 				})
 				action(c, func() {
-					if ui.Button(c, "测试帧 TESTFR").Clicked() {
+					if btn(c, iconActivity, "测试帧 TESTFR").Clicked() {
 						p.testFrame(a)
 					}
 				})
-				ui.Text(c, "已连接 "+m.Addr()).FontSize(13).TextColor(t.Success)
-			} else if dialing {
-				ui.Text(c, "连接中…").FontSize(13).TextColor(t.Warning)
-			} else {
-				ui.Text(c, "未连接").FontSize(13).TextColor(t.TextMuted)
-			}
-			if lastErr != "" {
-				ui.Text(c, lastErr).FontSize(12).TextColor(t.Danger)
 			}
 		})
+		ui.Divider(c).Background(colBorderSoft)
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			labeled(c, "单点遥控", func() { ui.Text(c, "C_SC_NA_1").FontSize(12).TextColor(t.TextMuted) })
+			labeled(c, "单点遥控", func() {
+				ui.Row(c).MinHeight(30).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "C_SC_NA_1").FontSize(12.5).FontWeight(600).TextColor(colInkSoft)
+				})
+			})
 			labeled(c, "遥信 IOA", func() { ui.TextInput(c, &p.cmdIOA).Width(90) })
 			action(c, func() { ui.Checkbox(c, &p.cmdOn, "合 (1)") })
 			action(c, func() {
-				if ui.Button(c, "发送遥控").Clicked() {
+				if btn(c, nil, "发送遥控").Clicked() {
 					p.command(a)
 				}
 			})
-			hint(c, "遥控选择位固定为 0（直接执行）；从站应在确认帧中回显并更新对应遥信点。")
 		})
+		if lastErr != "" {
+			ui.Row(c).FillWidth().Children(func() {
+				ui.Text(c, lastErr).FontSize(12).TextColor(colRedDeep).Grow(1)
+			})
+		}
+		note(c, iconInfo, "遥控选择位固定为 0（直接执行）；从站应在确认帧中回显并更新对应遥信点。")
 	})
 
 	var pts []iec104.Point
@@ -244,37 +256,36 @@ func (p *iecMasterPage) view(c *ui.Context, a *App) {
 	logs := append([]string(nil), p.logs...)
 	p.mu.Unlock()
 
-	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, fmt.Sprintf("点表（%d 个信息对象）", len(pts))).FontSize(12).Bold().Padding(0, 4, 4, 4)
-		ui.Row(c).Gap(10).Padding(0, 4, 2, 4).Children(func() {
-			ui.Text(c, "IOA").FontSize(12).Bold().Width(70)
-			ui.Text(c, "类型").FontSize(12).Bold().Width(110)
-			ui.Text(c, "值").FontSize(12).Bold().Width(120)
-			ui.Text(c, "品质").FontSize(12).Bold().Width(90)
-			ui.Text(c, "更新时间").FontSize(12).Bold().Grow(1)
-		})
-		ui.List(c, &p.ptState, len(pts), func(i int) {
-			pt := pts[i]
-			ui.Row(c).Gap(10).Padding(1, 4).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d", pt.IOA)).Font("monospace").FontSize(12).Width(70)
-				ui.Text(c, fmt.Sprintf("%s (%d)", pt.KindText(), pt.TypeID)).FontSize(12).Width(110)
-				ui.Text(c, pt.ValueText()).Font("monospace").FontSize(12).Width(120)
-				ui.Text(c, iec104.QualityText(pt.Quality)).FontSize(12).Width(90)
-				ui.Text(c, pt.At.Format("15:04:05.000")).Font("monospace").FontSize(12).Grow(1)
-			})
-		}).Grow(1).FillWidth().Children(func() {
+	ui.Column(c).Grow(1).FillWidth().Gap(12).Children(func() {
+		panel(c, iconLayers, "点表", func() { chip(c, fmt.Sprintf("%d 个信息对象", len(pts))) }, func() {
 			if len(pts) == 0 {
-				ui.Text(c, "尚无点数据。连接后点“总召唤”，从站上送的遥信、遥测会出现在这里。").TextColor(t.TextMuted).FontSize(12).Padding(4)
+				emptyState(c, iconLayers, "尚无点数据", "连接后点“总召唤”，从站上送的遥信、遥测会出现在这里。")
+				return
 			}
+			tableHead(c, func() {
+				th(c, "IOA").Width(76)
+				th(c, "类型").Width(120)
+				th(c, "值").Width(130)
+				th(c, "品质").Width(96)
+				th(c, "更新时间").Grow(1)
+			})
+			ui.List(c, &p.ptState, len(pts), func(i int) {
+				pt := pts[i]
+				row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Padding(4, 10).Radius(6)
+				row.Children(func() {
+					ui.Text(c, fmt.Sprintf("%d", pt.IOA)).Font("monospace").FontSize(12).TextColor(colMuted).Width(76)
+					ui.Text(c, fmt.Sprintf("%s (%d)", pt.KindText(), pt.TypeID)).FontSize(12.5).TextColor(colInkSoft).Width(120).SingleLine()
+					ui.Text(c, pt.ValueText()).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(colInk).Width(130).SingleLine()
+					ui.Text(c, iec104.QualityText(pt.Quality)).FontSize(12.5).TextColor(colInkSoft).Width(96).SingleLine()
+					ui.Text(c, pt.At.Format("15:04:05.000")).Font("monospace").FontSize(12).TextColor(colMuted).Grow(1)
+				})
+				if row.Hovered() {
+					row.Background(colField)
+				}
+			}).Grow(1).FillWidth()
 		})
-		ui.Divider(c)
-		ui.Text(c, "报文日志（I/S/U 帧十六进制与解析）").FontSize(12).Bold().Padding(0, 4, 4, 4)
-		ui.List(c, &p.logState, len(logs), func(i int) {
-			ui.Text(c, strings.TrimRight(logs[i], "\n")).Font("monospace").FontSize(12).Selectable().Padding(0, 2)
-		}).Grow(1).FillWidth().Children(func() {
-			if len(logs) == 0 {
-				ui.Text(c, "尚无报文。").TextColor(t.TextMuted).FontSize(12).Padding(4)
-			}
+		panel(c, iconTerminal, "报文日志", func() { chip(c, fmt.Sprintf("%d 条", len(logs))) }, func() {
+			console(c, logs, &p.logState, "尚无报文。连接后的 STARTDT、总召唤、遥控与 TESTFR 报文会显示在这里。")
 		})
 	})
 }
@@ -447,12 +458,12 @@ func (p *iecSlavePage) broadcastNow(a *App) {
 }
 
 func (p *iecSlavePage) view(c *ui.Context, a *App) {
-	t := c.Theme()
 	pageTitle(c, "IEC104 从站模拟", "被控站：应答 STARTDT/TESTFR、响应总召唤、接受单点遥控、周期或手动上送遥信与遥测")
 
 	slave := p.current()
 
 	card(c, func() {
+		cardHead(c, iconDrive, "从站设置")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			labeled(c, "监听地址", func() { ui.TextInput(c, &p.addr).Placeholder("0.0.0.0:2404").Width(180) })
 			labeled(c, "公共地址 CA", func() { ui.TextInput(c, &p.ca).Width(80) })
@@ -464,68 +475,71 @@ func (p *iecSlavePage) view(c *ui.Context, a *App) {
 			})
 			if slave != nil {
 				action(c, func() {
-					if ui.Button(c, "停止从站").Clicked() {
+					if btn(c, iconStop, "停止从站").Clicked() {
 						p.stop(a)
 					}
 				})
 				action(c, func() {
-					if ui.PrimaryButton(c, "立即上送一次").Clicked() {
+					if primaryBtn(c, iconSend, "立即上送一次").Clicked() {
 						p.broadcastNow(a)
 					}
 				})
-				ui.Text(c, fmt.Sprintf("运行中 %s · 主站 %d 个", slave.Addr(), slave.Connected())).FontSize(13).TextColor(t.Success)
+				action(c, func() {
+					pill(c, stOk, fmt.Sprintf("运行中 · %s · 主站 %d 个", slave.Addr(), slave.Connected()))
+				})
 			} else {
 				action(c, func() {
-					if ui.PrimaryButton(c, "启动从站").Clicked() {
+					if primaryBtn(c, iconPlay, "启动从站").Clicked() {
 						p.start(a)
 					}
 				})
-				ui.Text(c, "未启动").FontSize(13).TextColor(t.TextMuted)
-			}
-			if p.lastErr != "" {
-				ui.Text(c, p.lastErr).FontSize(12).TextColor(t.Danger)
+				action(c, func() { pill(c, stIdle, "未启动") })
 			}
 		})
-		hint(c, "默认仿真点：遥信 IOA 1~4（1/0 交替），遥测 IOA 1001~1004（短浮点数）。主站总召时按 激活确认(7) → 响应总召(20) 各点 → 激活终止(10) 应答。")
+		if p.lastErr != "" {
+			ui.Row(c).FillWidth().Children(func() {
+				ui.Text(c, p.lastErr).FontSize(12).TextColor(colRedDeep).Grow(1)
+			})
+		}
+		note(c, iconInfo, "默认仿真点：遥信 IOA 1~4（1/0 交替），遥测 IOA 1001~1004（短浮点数）。主站总召时按 激活确认(7) → 响应总召(20) 各点 → 激活终止(10) 应答。")
 	})
 
 	var pts []iec104.Point
 	if slave != nil {
 		pts = slave.Points()
 	}
+	p.mu.Lock()
+	logs := append([]string(nil), p.logs...)
+	p.mu.Unlock()
 
-	ui.Column(c).Grow(1).FillWidth().Padding(8).Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, fmt.Sprintf("仿真点表（%d 个）", len(pts))).FontSize(12).Bold().Padding(0, 4, 4, 4)
-		ui.Row(c).Gap(10).Padding(0, 4, 2, 4).Children(func() {
-			ui.Text(c, "IOA").FontSize(12).Bold().Width(70)
-			ui.Text(c, "类型").FontSize(12).Bold().Width(110)
-			ui.Text(c, "当前值").FontSize(12).Bold().Width(120)
-			ui.Text(c, "说明").FontSize(12).Bold().Grow(1)
-		})
-		ui.List(c, &p.ptState, len(pts), func(i int) {
-			pt := pts[i]
-			ui.Row(c).Gap(10).Padding(1, 4).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d", pt.IOA)).Font("monospace").FontSize(12).Width(70)
-				ui.Text(c, fmt.Sprintf("%s (%d)", pt.KindText(), pt.TypeID)).FontSize(12).Width(110)
-				ui.Text(c, pt.ValueText()).Font("monospace").FontSize(12).Width(120)
-				ui.Text(c, iec104.TypeName(pt.TypeID)).FontSize(12).Grow(1)
-			})
-		}).Grow(1).FillWidth().Children(func() {
+	ui.Column(c).Grow(1).FillWidth().Gap(12).Children(func() {
+		panel(c, iconLayers, "仿真点表", func() { chip(c, fmt.Sprintf("%d 个点", len(pts))) }, func() {
 			if len(pts) == 0 {
-				ui.Text(c, "启动从站后显示仿真点表。").TextColor(t.TextMuted).FontSize(12).Padding(4)
+				emptyState(c, iconDrive, "从站未启动", "启动从站后显示仿真点表。")
+				return
 			}
+			tableHead(c, func() {
+				th(c, "IOA").Width(76)
+				th(c, "类型").Width(140)
+				th(c, "当前值").Width(120)
+				th(c, "说明").Grow(1)
+			})
+			ui.List(c, &p.ptState, len(pts), func(i int) {
+				pt := pts[i]
+				row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Padding(4, 10).Radius(6)
+				row.Children(func() {
+					ui.Text(c, fmt.Sprintf("%d", pt.IOA)).Font("monospace").FontSize(12).TextColor(colMuted).Width(76)
+					ui.Text(c, fmt.Sprintf("%s (%d)", pt.KindText(), pt.TypeID)).FontSize(12.5).TextColor(colInkSoft).Width(140).SingleLine()
+					ui.Text(c, pt.ValueText()).Font("monospace").FontSize(12.5).FontWeight(600).TextColor(colInk).Width(120).SingleLine()
+					ui.Text(c, iec104.TypeName(pt.TypeID)).FontSize(12.5).TextColor(colMuted).Grow(1).SingleLine()
+				})
+				if row.Hovered() {
+					row.Background(colField)
+				}
+			}).Grow(1).FillWidth()
 		})
-		ui.Divider(c)
-		ui.Text(c, "报文日志（主站请求 RX / 从站上送 TX）").FontSize(12).Bold().Padding(0, 4, 4, 4)
-		p.mu.Lock()
-		logs := append([]string(nil), p.logs...)
-		p.mu.Unlock()
-		ui.List(c, &p.logState, len(logs), func(i int) {
-			ui.Text(c, strings.TrimRight(logs[i], "\n")).Font("monospace").FontSize(12).Selectable().Padding(0, 2)
-		}).Grow(1).FillWidth().Children(func() {
-			if len(logs) == 0 {
-				ui.Text(c, "尚无报文。启动从站后，主站的连接、总召、遥控报文会显示在这里。").TextColor(t.TextMuted).FontSize(12).Padding(4)
-			}
+		panel(c, iconTerminal, "报文日志", func() { chip(c, fmt.Sprintf("%d 条", len(logs))) }, func() {
+			console(c, logs, &p.logState, "尚无报文。启动从站后，主站的连接、总召、遥控报文会显示在这里。")
 		})
 	})
 }
