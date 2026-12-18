@@ -5,15 +5,22 @@
 ### 直接运行现成程序
 
 - 可执行文件：`EngTool.exe`（Windows x64，约 15 MB，无需安装 Go 或其他运行库）
-- 安装包：`engtool-setup-<版本>-amd64.exe`
-- 下载位置：仓库 Releases，或本地执行构建后位于 `build/windows-amd64/`
+- 安装包：`engtool-setup-<版本>-amd64.exe`；打包：`EngTool-<版本>-windows-amd64-portable.zip`
+- 下载位置（三平台 Release 同步发布 `v0.1.0`，附件相同）：
+  - AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.0>
+  - Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.1.0>
+  - GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.1.0>
+- 或本地执行构建后位于 `build/windows-amd64/`
 
 ### 从源码运行
 
 环境要求：Go 1.27 及以上（MyGo v0.11 要求）。本项目使用 MyGo **Native UI**，不需要 Node/Bun/WebView2。
 
 ```bash
+# 任选其一
 git clone https://atomgit.com/sensenlin91/engtool.git
+git clone https://gitee.com/sensenlin/engtool.git
+git clone https://github.com/sensenlinlin/engtool.git
 cd engtool
 go run .
 ```

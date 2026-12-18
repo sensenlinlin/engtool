@@ -2,9 +2,10 @@
 
 面向现场调试的桌面工具箱：局域网扫描、ping、telnet，串口 / TCP / UDP 原始收发，MQTT、Modbus、IEC104 主站与从站模拟，全部装在一个 Go + [MyGo](https://mygo.egoist.dev) 原生 UI 单文件程序里。
 
-- AtomGit：<https://atomgit.com/sensenlin91/engtool>
-- Gitee：<https://gitee.com/sensenlin91/engtool>
-- 问题反馈：请到上述任一仓库的 Issues 提交（每天会定时查看并修复）
+- AtomGit：<https://atomgit.com/sensenlin91/engtool>（Release：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.0>）
+- Gitee：<https://gitee.com/sensenlin/engtool>（Release：<https://gitee.com/sensenlin/engtool/releases/tag/v0.1.0>）
+- GitHub：<https://github.com/sensenlinlin/engtool>（Release：<https://github.com/sensenlinlin/engtool/releases/tag/v0.1.0>）
+- 问题反馈：请到上述任一仓库的 Issues 提交（每天 09:30 定时查看并修复）
 
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8) ![MyGo](https://img.shields.io/badge/UI-MyGo%20Native-6C5CE7) ![License](https://img.shields.io/badge/License-MIT-green)
 
@@ -25,10 +26,17 @@
 
 ### 直接使用
 
-从 Releases 或 `build/windows-amd64/` 下载：
+从 Releases 直接下载（三平台同步发布 `v0.1.0`，附件相同）：
+
+- AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.1.0>
+- Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.1.0>
+- GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.1.0>
+
+或使用本地构建产物 `build/windows-amd64/`：
 
 - `EngTool.exe` —— 免安装可执行文件（约 15 MB，无运行时依赖）
 - `engtool-setup-0.1.0-amd64.exe` —— Windows 安装包
+- `EngTool-v0.1.0-windows-amd64-portable.zip` —— 便携版 + 安装包 + README 打包
 
 ### 从源码运行与构建
 
@@ -61,11 +69,12 @@ go tool mygo build
 | --- | --- |
 | 使用手册（每个页面的字段与自测步骤） | [docs/使用手册.md](docs/使用手册.md) |
 | 开发说明（架构、扩展、测试、发布、Wiki 维护） | [docs/开发说明.md](docs/开发说明.md) |
-| 仓库 Wiki 源文件（随代码同步） | [wiki/](wiki/) |
-| Gitee Wiki | <https://gitee.com/sensenlin91/engtool/wiki> |
-| AtomGit 仓库 Wiki 镜像 | 仓库 `wiki/` 目录（AtomGit 无独立 Wiki 仓库时以此为准） |
+| 仓库 Wiki 源文件（随代码同步） | [wiki/](wiki/)（含 `导航.md` 页面索引） |
+| Gitee Wiki | <https://gitee.com/sensenlin/engtool/wikis/Home> |
+| GitHub Wiki | <https://github.com/sensenlinlin/engtool/wiki> |
+| AtomGit 仓库 Wiki 镜像 | 仓库 `wiki/` 目录（AtomGit 无独立 Wiki 仓库，以此为准） |
 
-Wiki 维护规则：`wiki/` 是 Wiki 的单一事实来源；任何改动功能、协议范围或使用方式的提交，都必须在同一个 commit 里同步更新 `wiki/` 与 `docs/`，然后运行 `scripts/sync-wiki.ps1` 推送到 Gitee Wiki 仓库。详见开发说明。
+Wiki 维护规则：`wiki/` 是 Wiki 的单一事实来源；任何改动功能、协议范围或使用方式的提交，都必须在同一个 commit 里同步更新 `wiki/` 与 `docs/`，然后运行 `scripts/sync-wiki.ps1` 推送到 Gitee Wiki 与 GitHub Wiki（可选 AtomGit 镜像）。详见开发说明。
 
 ## 架构速览
 
@@ -84,7 +93,7 @@ engtool/
 │       ├── modbus/         CRC16、PDU、Bank、RTU/TCP 主站与从站
 │       └── iec104/         APCI/ASDU 编解码、主站、从站
 ├── docs/                   使用手册、开发说明
-├── wiki/                   Wiki 源文件（同步到 Gitee Wiki）
+├── wiki/                   Wiki 源文件（同步到 Gitee / GitHub Wiki）
 ├── scripts/                Wiki 同步脚本
 └── resources/              应用图标
 ```
@@ -103,7 +112,7 @@ engtool/
 - 代码使用 `gofmt`；提交前执行 `go vet ./... && go test ./...`
 - 新协议实现放在 `internal/proto/<name>`，并提供环回测试（主站 ↔ 从站或本地监听）
 - 修改界面或功能时，同一次提交内同步更新 `docs/` 与 `wiki/`
-- 问题反馈：AtomGit / Gitee Issues；定时任务每天检查一次 issue 并修复
+- 问题反馈：AtomGit / Gitee / GitHub Issues；定时任务每天 09:30 检查 issue 并修复
 
 ## License
 

@@ -64,4 +64,4 @@ A：确认已订阅匹配的主题（如 `bench/#`、`bench/test`）；QoS 与 B
 A：设置 `GOPROXY=https://goproxy.cn,direct`、`GOSUMDB=off`；首次构建会下载 NSIS 生成安装包（约 10 分钟，取决于网络），完成后有缓存。
 
 **Q：如何提交问题或建议？**
-A：在 AtomGit（<https://atomgit.com/sensenlin91/engtool/issues>）或 Gitee（<https://gitee.com/sensenlin91/engtool/issues>）提 Issue，请附上：操作系统、页面、复现步骤、期望与实际结果、界面日志（或 `.log` 片段）。维护者每天定时查看并修复，修复后会在 Issue 中回复并同步更新 Wiki。
+A：在 AtomGit（<https://atomgit.com/sensenlin91/engtool/issues>）、Gitee（<https://gitee.com/sensenlin/engtool/issues>）或 GitHub（<https://github.com/sensenlinlin/engtool/issues>）提 Issue，请附上：操作系统、页面、复现步骤、期望与实际结果、界面日志（或 `.log` 片段）。维护者每天定时查看并修复，修复后会在 Issue 中回复并同步更新 Wiki。

@@ -23,7 +23,7 @@ internal/proto/mqttx  paho 客户端封装 + mochi-mqtt Broker 封装
 internal/proto/modbus CRC16、Bank、Master、TCPSlave、RTUSlave
 internal/proto/iec104 APCI/ASDU、Master、Slave
 docs/                 使用手册、开发说明
-wiki/                 Wiki 源文件（同步到 Gitee Wiki）
+wiki/                 Wiki 源文件（同步到 Gitee / GitHub Wiki）
 scripts/sync-wiki.ps1 Wiki 同步脚本
 ```
 
@@ -86,8 +86,8 @@ go vet ./...
 
 ## 发布
 
-- 版本号见 `mygo.json`；`go tool mygo build` 产出 `build/windows-amd64/EngTool.exe` 与安装包。
-- 发版同步更新 `wiki/Changelog.md`、README 徽章与 `docs/`。
+- 版本号见 `mygo.json`；`go tool mygo build` 产出 `build/windows-amd64/EngTool.exe`、安装包与便携 zip。
+- 发版同步更新 `wiki/Changelog.md`、README 徽章与 `docs/`；在 AtomGit / Gitee / GitHub 三个仓库发布 Release 并上传同一批附件。
 
 ## 文档与 Wiki 同步（强制）
 
@@ -95,8 +95,10 @@ go vet ./...
 - 推送代码后运行：
 
 ```powershell
-$env:GITEE_OWNER="sensenlin91"; $env:GITEE_TOKEN="<PAT>"; ./scripts/sync-wiki.ps1
+$env:GITEE_OWNER="sensenlin"; $env:GITEE_TOKEN="<gitee-pat>"
+$env:GITHUB_OWNER="sensenlinlin"; $env:GITHUB_TOKEN="<github-pat>"
+./scripts/sync-wiki.ps1
 ```
 
-脚本克隆 Gitee Wiki 仓库（`<owner>/engtool.wiki.git`），以 `wiki/` 覆盖并提交推送。
-AtomGit 当前未提供独立 Wiki 仓库访问方式时，以主仓库 `wiki/` 目录为准。
+脚本分别克隆 Gitee Wiki 仓库（`https://gitee.com/<owner>/engtool.wiki.git`）与 GitHub Wiki 仓库（`https://github.com/<owner>/engtool.wiki.git`），以 `wiki/` 覆盖并提交推送；未提供令牌的站点自动跳过。
+AtomGit 无独立 Wiki 仓库，以主仓库 `wiki/` 目录为准（Wiki 页面：Home、导航、Getting-Started、User-Guide、Architecture、Protocols、FAQ、Changelog）。

@@ -2,8 +2,9 @@
 
 EngTool 是面向工程现场调试的 Windows 桌面工具箱（Go + MyGo 原生 UI，单个 exe）：局域网扫描与 ping/telnet、串口 / TCP / UDP 原始收发、MQTT / Modbus / IEC104 主站与从站模拟。
 
-- 仓库：AtomGit <https://atomgit.com/sensenlin91/engtool> ｜ Gitee <https://gitee.com/sensenlin91/engtool>
-- 问题反馈：在任一仓库提交 Issue（每天定时查看并修复）
+- 仓库：AtomGit <https://atomgit.com/sensenlin91/engtool> ｜ Gitee <https://gitee.com/sensenlin/engtool> ｜ GitHub <https://github.com/sensenlinlin/engtool>
+- 下载：三平台 Release 同步发布 `v0.1.0`（安装包 / 便携 exe / 便携 zip）
+- 问题反馈：在任一仓库提交 Issue（每天 09:30 定时查看并修复）
 - 源码内文档：`README.md`、`docs/使用手册.md`、`docs/开发说明.md`
 
 ## 页面导航
@@ -40,4 +41,4 @@ EngTool 是面向工程现场调试的 Windows 桌面工具箱（Go + MyGo 原�
 
 ## 文档维护规则
 
-`wiki/` 目录是 Wiki 的单一来源，随代码一同提交；每次功能、字段、协议范围、限制或版本变化，必须同步更新对应 Wiki 页面并推送到 Gitee Wiki（`scripts/sync-wiki.ps1`）。详见 [架构与开发](Architecture) 的"文档与 Wiki 同步"一节。
+`wiki/` 目录是 Wiki 的单一来源，随代码一同提交；每次功能、字段、协议范围、限制或版本变化，必须同步更新对应 Wiki 页面并推送到 Gitee Wiki 与 GitHub Wiki（`scripts/sync-wiki.ps1`）。详见 [架构与开发](Architecture) 的"文档与 Wiki 同步"一节。

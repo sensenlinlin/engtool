@@ -16,6 +16,8 @@
 - **Modbus**：RTU / TCP 主站（01/02/03/04 读、05/06 写，后续库内提供 16 写多寄存器）；Modbus TCP / RTU 从站模拟（100 点四区，可手动修改，输入寄存器自动 +1）；帧级十六进制日志。
 - **IEC104**：主站（STARTDT、总召唤、单点遥控、TESTFR、点表解析与实时刷新、报文日志）；从站模拟（默认 4 遥信 + 4 遥测，总召/遥控应答、周期或手动突发上送）。
 - **工程**：MyGo Native UI 单窗口 12 页面；`go test ./...` 覆盖编解码、会话/重连/定时/存盘、探测、Modbus、IEC104、MQTT 与 UI 渲染/端到端测试；`go tool mygo build` 生成 exe 与安装包；使用手册、开发说明、Wiki 源文件与同步脚本。
+- **发布**：AtomGit / Gitee / GitHub 三平台仓库同步，均发布 `v0.1.0` Release（`EngTool.exe`、`engtool-setup-0.1.0-amd64.exe`、`EngTool-v0.1.0-windows-amd64-portable.zip`）与 Wiki 页面。
+- **界面修复**：MyGo 的 `.Label()` 仅作无障碍名不绘制，所有输入框 / 下拉框 / 分段控件改为显式可见字段标题。
 
 ### 已知限制
 
