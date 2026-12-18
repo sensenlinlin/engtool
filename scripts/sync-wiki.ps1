@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
     把仓库内的 wiki/ 目录同步到 Gitee Wiki 与 GitHub Wiki 仓库（以及可选的 AtomGit Wiki 镜像仓库）。
@@ -58,31 +58,39 @@ function Fail([string]$msg) {
 }
 
 function Sync-WikiRepo([string]$name, [string]$remoteUrl) {
+    # git 会在 stderr 输出换行提示；避免 PS 5.1 在 Stop 模式下将其当作终止错误
+    $ErrorActionPreference = "Continue"
     $work = Join-Path ([System.IO.Path]::GetTempPath()) ("engtool-wiki-" + $name + "-" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $work | Out-Null
     try {
         Write-Host "[sync-wiki] 克隆 $name Wiki ..."
         $env:GIT_TERMINAL_PROMPT = "0"
-        git clone --quiet $remoteUrl $work 2>$null
-        if ($LASTEXITCODE -ne 0) {
-            throw "克隆 $name Wiki 仓库失败。请确认：1) 已在 $name 仓库页面开启并初始化 Wiki；2) 令牌有效且有 wiki 权限；3) 仓库地址正确。"
+        $cloned = $false
+        for ($try = 1; $try -le 3; $try++) {
+            git clone --quiet $remoteUrl $work 2>$null
+            if ($LASTEXITCODE -eq 0) { $cloned = $true; break }
+            Get-ChildItem -Path $work -Force -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 3
+        }
+        if (-not $cloned) {
+            throw "克隆 $name Wiki 仓库失败。请确认：1) 已在 $name 仓库页面开启并初始化 Wiki；2) 令牌有效且有 wiki 权限；3) 仓库地址正确（网络代理偶发 502 时重试）。"
         }
         # 用 wiki/ 覆盖所有 Markdown 页面（_Sidebar.md 等以下划线开头的页面同样保留）
-        Get-ChildItem -Path $work -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
+        Get-ChildItem -Path $work -Force | Where-Object { $_.Name -ne ".git" } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
         $files = Get-ChildItem -Path $WikiDir -Filter "*.md" -File
         if (-not $files -or $files.Count -eq 0) { throw "wiki 目录下没有任何 .md 文件: $WikiDir" }
         foreach ($f in $files) { Copy-Item $f.FullName (Join-Path $work $f.Name) -Force }
 
         Push-Location $work
         try {
-            git add -A
+            git add -A 2>$null
             $status = git status --porcelain
             if (-not $status) {
                 Write-Host "[sync-wiki] $name Wiki 内容无变化，跳过提交。"
                 return
             }
-            git -c user.name="engtool-bot" -c user.email="engtool-bot@users.noreply.github.com" commit --quiet -m ("docs(wiki): sync from wiki/ {0}" -f (Get-Date -Format "yyyy-MM-dd HH:mm"))
-            git push --quiet origin HEAD
+            git -c user.name="engtool-bot" -c user.email="engtool-bot@users.noreply.github.com" commit --quiet -m ("docs(wiki): sync from wiki/ {0}" -f (Get-Date -Format "yyyy-MM-dd HH:mm")) 2>$null
+            git push --quiet origin HEAD 2>$null
             if ($LASTEXITCODE -ne 0) { throw "推送 $name Wiki 失败。" }
             Write-Host "[sync-wiki] 已推送 $name Wiki（$($files.Count) 个页面）。" -ForegroundColor Green
         } finally {
@@ -104,7 +112,7 @@ if ($Owner -and $Token) {
         Sync-WikiRepo "gitee" $url
     } catch {
         $failed += "gitee"
-        Write-Host ("[sync-wiki] Gitee 同步失败: " + $_.Exception.Message) -ForegroundColor Yellow
+        Write-Host ("[sync-wiki] Gitee 同步失败: " + $_.Exception.Message + " (line " + $_.InvocationInfo.ScriptLineNumber + ")") -ForegroundColor Yellow
         Write-Host "[sync-wiki] 主仓库中的 wiki/ 已更新；可修复授权后重新运行本脚本。" -ForegroundColor Yellow
     }
 } else {
@@ -117,7 +125,7 @@ if ($GitHubOwner -and $GitHubToken) {
         Sync-WikiRepo "github" $ghUrl
     } catch {
         $failed += "github"
-        Write-Host ("[sync-wiki] GitHub 同步失败: " + $_.Exception.Message) -ForegroundColor Yellow
+        Write-Host ("[sync-wiki] GitHub 同步失败: " + $_.Exception.Message + " (line " + $_.InvocationInfo.ScriptLineNumber + ")") -ForegroundColor Yellow
         Write-Host "[sync-wiki] 主仓库中的 wiki/ 已更新；可修复授权后重新运行本脚本。" -ForegroundColor Yellow
     }
 } else {
