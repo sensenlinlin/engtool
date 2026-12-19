@@ -15,7 +15,7 @@ EngTool 是面向工程现场调试的 Windows 桌面工具箱（Go + MyGo 原�
 | [快速开始](Getting-Started) | 下载/构建/运行，5 分钟完成 Modbus、IEC104、MQTT、TCP 自测 |
 | [使用手册](User-Guide) | 14 个页面的字段、按钮、日志格式与自测流程 |
 | [架构与开发](Architecture) | 目录结构、Link/Session 抽象、UI 线程模型、FTP、扩展与发布流程、Wiki 同步规则 |
-| [路线图与商业化](Roadmap) | 竞品对标（MThings / 弓口虫 / EMQX / edgeCore）、产品拆分（EngTool Bench / EngBroker / EngEdge）、商业化与每日迭代机制 |
+| [路线图](Roadmap) | 竞品对标（MThings / 弓口虫 / EMQX / edgeCore）、产品拆分（EngTool Bench / EngBroker / EngEdge）与每日迭代机制 |
 | [协议与报文](Protocols) | Modbus / IEC104 / MQTT / FTP 的支持范围、帧格式与日志解读、已知限制 |
 | [常见问题 FAQ](FAQ) | 连不上、扫不到、端口占用、存盘位置等 |
 | [更新日志](Changelog) | 版本记录（随功能/修复同步） |

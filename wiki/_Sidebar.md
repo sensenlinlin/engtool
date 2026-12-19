@@ -3,6 +3,6 @@
 - [使用手册](User-Guide)
 - [架构与开发](Architecture)
 - [协议与报文](Protocols)
-- [路线图与商业化](Roadmap)
+- [路线图](Roadmap)
 - [常见问题 FAQ](FAQ)
 - [更新日志](Changelog)

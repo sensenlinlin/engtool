@@ -103,7 +103,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 | --- | --- |
 | 使用手册（每个页面的字段与自测步骤） | [docs/使用手册.md](docs/使用手册.md) |
 | 开发说明（架构、扩展、测试、发布、Wiki 维护） | [docs/开发说明.md](docs/开发说明.md) |
-| 演进路线图（竞品对标、产品拆分、商业化、每日迭代） | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| 演进路线图（竞品对标、产品拆分、每日迭代） | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | English README | [README.en.md](README.en.md) |
 | 界面截图 | [docs/screenshots/](docs/screenshots/) |
 | 仓库 Wiki 源文件（随代码同步） | [wiki/](wiki/)（含 `导航.md` 页面索引） |
@@ -155,7 +155,7 @@ engtool/
 - 问题反馈：AtomGit / Gitee / GitHub 三个平台的 Issues 均可，定时任务每天 09:30 检查并修复
 - 截图更新：`ENGTOOL_PREVIEW_FILLED=<目录> go test -run TestRenderFilledPreviews .` 生成带示例数据的页面截图（空状态页面用 `ENGTOOL_PREVIEW_DIR=<目录> go test -run TestRenderPreviews .`），再命名到 `01-probe.png` 等文件名
 - 需要改文档时英文 README 同步更新
-- 每日迭代按 [docs/ROADMAP.md](docs/ROADMAP.md) 的队列推进：每天一个小步（代码 + 测试 + docs/wiki 同提交），跟随市场调整优先级
+- 每日迭代按 [docs/ROADMAP.md](docs/ROADMAP.md) 的队列推进：每天一个小步（代码 + 测试 + docs/wiki 同提交），每周核对计划与同类软件动态，按社区反馈调整优先级；基础功能保持免费开源并做到最好用
 
 ## License
 

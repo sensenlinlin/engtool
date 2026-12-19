@@ -103,7 +103,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 | --- | --- |
 | User manual (every field, button and self-test) | [docs/使用手册.md](docs/使用手册.md) |
 | Developer guide (architecture, extending, tests, release, Wiki rules) | [docs/开发说明.md](docs/开发说明.md) |
-| Roadmap (competitor benchmarks, product split, business model, daily iteration) | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Roadmap (competitor benchmarks, product split, daily iteration) | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Chinese README | [README.md](README.md) |
 | UI screenshots | [docs/screenshots/](docs/screenshots/) |
 | Wiki sources (synced with code) | [wiki/](wiki/) (includes `导航.md` index) |
