@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/egoist/mygo/ui"
 
@@ -21,6 +23,65 @@ func parseUint16(s string) (uint16, error) {
 		return 0, fmt.Errorf("须为 0~65535（可用 0x 十六进制）: %q", strings.TrimSpace(s))
 	}
 	return uint16(v), nil
+}
+
+// splitValueList splits a comma / space / semicolon separated list (ASCII
+// or full-width punctuation) into trimmed, non-empty tokens.
+func splitValueList(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == '，' || r == ';' || r == '；' || unicode.IsSpace(r)
+	})
+}
+
+// parseRegList parses up to 123 register values (decimal or 0x hex).
+func parseRegList(s string) ([]uint16, error) {
+	tokens := splitValueList(s)
+	if len(tokens) == 0 {
+		return nil, errors.New("寄存器值列表不能为空，例如 100, 200, 0x12C")
+	}
+	if len(tokens) > 123 {
+		return nil, fmt.Errorf("写多个寄存器最多 123 个值，当前 %d 个", len(tokens))
+	}
+	out := make([]uint16, 0, len(tokens))
+	for i, tok := range tokens {
+		v, err := strconv.ParseUint(tok, 0, 16)
+		if err != nil {
+			return nil, fmt.Errorf("第 %d 个寄存器值 %q 无效，须为 0~65535（可用 0x 十六进制）", i+1, tok)
+		}
+		out = append(out, uint16(v))
+	}
+	return out, nil
+}
+
+// parseCoilList parses up to 1960 coil states written as 0 or 1.
+func parseCoilList(s string) ([]bool, error) {
+	tokens := splitValueList(s)
+	if len(tokens) == 0 {
+		return nil, errors.New("线圈值列表不能为空，例如 1, 0, 1, 1")
+	}
+	if len(tokens) > 1960 {
+		return nil, fmt.Errorf("写多个线圈最多 1960 个值，当前 %d 个", len(tokens))
+	}
+	out := make([]bool, 0, len(tokens))
+	for i, tok := range tokens {
+		switch strings.ToLower(tok) {
+		case "0", "off":
+			out = append(out, false)
+		case "1", "on":
+			out = append(out, true)
+		default:
+			return nil, fmt.Errorf("第 %d 个线圈值 %q 无效，须为 0 或 1", i+1, tok)
+		}
+	}
+	return out, nil
+}
+
+// checkRange verifies that addr plus qty stays within 0~65535.
+func checkRange(addr uint16, qty int) error {
+	if int(addr)+qty > 65536 {
+		return fmt.Errorf("地址越界：起始 %d 数量 %d 超过 65535", addr, qty)
+	}
+	return nil
 }
 
 func parityName(p string) string {
@@ -58,6 +119,11 @@ type modbusMasterPage struct {
 	writeValue string
 	coilOn     bool
 
+	// multi-write form (FC 16 / FC 15)
+	mwAddr string
+	mwRegs string
+	mwBits string
+
 	mu           sync.Mutex
 	master       *modbus.Master
 	logs         []string
@@ -85,6 +151,9 @@ func newModbusMasterPage(a *App, mode string) *modbusMasterPage {
 		writeAddr:  "0",
 		writeValue: "1234",
 		coilOn:     true,
+		mwAddr:     "0",
+		mwRegs:     "100, 200, 300",
+		mwBits:     "1, 0, 1, 1",
 	}
 	p.logState.FollowEnd = true
 	p.resultState.FollowEnd = true
@@ -100,9 +169,9 @@ func (p *modbusMasterPage) title() string {
 
 func (p *modbusMasterPage) subtitle() string {
 	if p.mode == "rtu" {
-		return "串口 Modbus RTU 主站：读线圈/离散量/寄存器，写单线圈/单寄存器/多寄存器"
+		return "串口 Modbus RTU 主站：读线圈/离散量/寄存器，写单线圈/单寄存器，支持多寄存器 (16) 与多线圈 (15) 批量写"
 	}
-	return "Modbus TCP 主站（MBAP）：读线圈/离散量/寄存器，写单线圈/单寄存器/多寄存器"
+	return "Modbus TCP 主站（MBAP）：读线圈/离散量/寄存器，写单线圈/单寄存器，支持多寄存器 (16) 与多线圈 (15) 批量写"
 }
 
 func (p *modbusMasterPage) current() *modbus.Master {
@@ -318,6 +387,100 @@ func (p *modbusMasterPage) writeCoil(a *App) {
 	}()
 }
 
+// writeMultiRegisters validates the multi-write form and sends FC16.
+func (p *modbusMasterPage) writeMultiRegisters(a *App) {
+	p.setErr("")
+	m := p.current()
+	if m == nil {
+		p.setErr("请先连接")
+		return
+	}
+	addr, err := parseUint16(p.mwAddr)
+	if err != nil {
+		p.setErr("批量起始地址" + err.Error())
+		return
+	}
+	values, err := parseRegList(p.mwRegs)
+	if err != nil {
+		p.setErr(err.Error())
+		return
+	}
+	if err := checkRange(addr, len(values)); err != nil {
+		p.setErr(err.Error())
+		return
+	}
+	go func() {
+		err := m.WriteMultipleRegisters(addr, values)
+		p.mu.Lock()
+		if err != nil {
+			p.lastErr = err.Error()
+			pushLog(&p.logs, fmt.Sprintf("ERR 写多寄存器 起始 %d 数量 %d 失败: %v", addr, len(values), err), 400)
+		} else {
+			last := int(addr) + len(values) - 1
+			title := fmt.Sprintf("写多个保持寄存器 (16) 起始 %d 数量 %d（%d~%d）", addr, len(values), addr, last)
+			lines := make([]string, len(values))
+			for i, v := range values {
+				lines[i] = fmt.Sprintf("%5d (0x%04X) = 0x%04X  %5d  写入成功", int(addr)+i, int(addr)+i, v, v)
+			}
+			p.lastErr = ""
+			p.resultsTitle = title
+			p.results = lines
+			pushLog(&p.logs, fmt.Sprintf("SYS 写多寄存器 起始 %d 数量 %d 成功（地址 %d~%d）", addr, len(values), addr, last), 400)
+		}
+		p.mu.Unlock()
+		p.app.touch()
+	}()
+}
+
+// writeMultiCoils validates the multi-coil form and sends FC15.
+func (p *modbusMasterPage) writeMultiCoils(a *App) {
+	p.setErr("")
+	m := p.current()
+	if m == nil {
+		p.setErr("请先连接")
+		return
+	}
+	addr, err := parseUint16(p.mwAddr)
+	if err != nil {
+		p.setErr("批量起始地址" + err.Error())
+		return
+	}
+	bits, err := parseCoilList(p.mwBits)
+	if err != nil {
+		p.setErr(err.Error())
+		return
+	}
+	if err := checkRange(addr, len(bits)); err != nil {
+		p.setErr(err.Error())
+		return
+	}
+	go func() {
+		err := m.WriteMultipleCoils(addr, bits)
+		p.mu.Lock()
+		if err != nil {
+			p.lastErr = err.Error()
+			pushLog(&p.logs, fmt.Sprintf("ERR 写多线圈 起始 %d 数量 %d 失败: %v", addr, len(bits), err), 400)
+		} else {
+			last := int(addr) + len(bits) - 1
+			title := fmt.Sprintf("写多个线圈 (15) 起始 %d 数量 %d（%d~%d）", addr, len(bits), addr, last)
+			lines := make([]string, len(bits))
+			for i, on := range bits {
+				state := "OFF (0)"
+				if on {
+					state = "ON (1)"
+				}
+				lines[i] = fmt.Sprintf("%5d (0x%04X)   %s  写入成功", int(addr)+i, int(addr)+i, state)
+			}
+			p.lastErr = ""
+			p.resultsTitle = title
+			p.results = lines
+			pushLog(&p.logs, fmt.Sprintf("SYS 写多线圈 起始 %d 数量 %d 成功（地址 %d~%d）", addr, len(bits), addr, last), 400)
+		}
+		p.mu.Unlock()
+		p.app.touch()
+	}()
+}
+
 func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 	pageTitle(c, p.title(), p.subtitle())
 
@@ -331,7 +494,16 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 	}
 
 	card(c, func() {
-		cardHead(c, connIcon, "连接设置")
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
+			ui.Icon(c, connIcon).FontSize(15).TextColor(colAccent)
+			ui.Text(c, "连接设置").FontSize(13.5).FontWeight(600).TextColor(colInk)
+			ui.Spacer(c)
+			if m != nil {
+				pill(c, stOk, "已连接 · "+m.Desc())
+			} else {
+				pill(c, stIdle, "未连接")
+			}
+		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			if p.mode == "rtu" {
 				labeled(c, "串口", func() { ui.TextInput(c, &p.portName).Placeholder("COM3").Width(110) })
@@ -350,13 +522,6 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 					}
 				} else if primaryBtn(c, iconPlug, "连接").Clicked() {
 					p.connect(a)
-				}
-			})
-			action(c, func() {
-				if m != nil {
-					pill(c, stOk, "已连接 · "+m.Desc())
-				} else {
-					pill(c, stIdle, "未连接")
 				}
 			})
 		})
@@ -391,6 +556,21 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 			action(c, func() {
 				if btn(c, nil, "写单线圈 (05)").Clicked() {
 					p.writeCoil(a)
+				}
+			})
+		})
+		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
+			labeled(c, "批量起始地址", func() { ui.TextInput(c, &p.mwAddr).Width(90) })
+			labeled(c, "寄存器值 (≤123，逗号/空格分隔)", func() { ui.TextInput(c, &p.mwRegs).Width(200) })
+			action(c, func() {
+				if btn(c, nil, "写多寄存器 (16)").Clicked() {
+					p.writeMultiRegisters(a)
+				}
+			})
+			labeled(c, "线圈值 (0/1，≤1960)", func() { ui.TextInput(c, &p.mwBits).Width(150) })
+			action(c, func() {
+				if btn(c, nil, "写多线圈 (15)").Clicked() {
+					p.writeMultiCoils(a)
 				}
 			})
 		})

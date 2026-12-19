@@ -389,6 +389,39 @@ func (m *Master) WriteSingleCoil(addr uint16, on bool) error {
 	return nil
 }
 
+// WriteMultipleCoils writes bits starting at addr (FC 15). Quantities
+// outside 1~1960 or a range past address 65535 are rejected before the
+// request is sent.
+func (m *Master) WriteMultipleCoils(addr uint16, bits []bool) error {
+	if len(bits) < 1 || len(bits) > 1960 {
+		return fmt.Errorf("写多个线圈数量须为 1~1960，当前 %d", len(bits))
+	}
+	if int(addr)+len(bits) > 65536 {
+		return fmt.Errorf("写多个线圈地址越界：起始 %d 数量 %d 超过 65535", addr, len(bits))
+	}
+	packed := PackBits(bits)
+	pdu := make([]byte, 6+len(packed))
+	pdu[0] = FCWriteMultipleCoils
+	binary.BigEndian.PutUint16(pdu[1:3], addr)
+	binary.BigEndian.PutUint16(pdu[3:5], uint16(len(bits)))
+	pdu[5] = byte(len(packed))
+	copy(pdu[6:], packed)
+	resp, err := m.Exchange(pdu)
+	if err != nil {
+		return err
+	}
+	if len(resp) != 5 {
+		return errors.New("写多个线圈响应长度不符")
+	}
+	if gotAddr := binary.BigEndian.Uint16(resp[1:3]); gotAddr != addr {
+		return fmt.Errorf("写多个线圈响应起始地址 %d 与请求 %d 不一致", gotAddr, addr)
+	}
+	if gotQty := binary.BigEndian.Uint16(resp[3:5]); int(gotQty) != len(bits) {
+		return fmt.Errorf("写多个线圈响应数量 %d 与请求 %d 不一致", gotQty, len(bits))
+	}
+	return nil
+}
+
 // WriteSingleRegister writes one holding register (FC 06).
 func (m *Master) WriteSingleRegister(addr, value uint16) error {
 	resp, err := m.Exchange([]byte{FCWriteSingleRegister, byte(addr >> 8), byte(addr), byte(value >> 8), byte(value)})
@@ -420,6 +453,12 @@ func (m *Master) WriteMultipleRegisters(addr uint16, values []uint16) error {
 	}
 	if len(resp) != 5 {
 		return errors.New("写多个寄存器响应长度不符")
+	}
+	if gotAddr := binary.BigEndian.Uint16(resp[1:3]); gotAddr != addr {
+		return fmt.Errorf("写多个寄存器响应起始地址 %d 与请求 %d 不一致", gotAddr, addr)
+	}
+	if gotQty := binary.BigEndian.Uint16(resp[3:5]); int(gotQty) != len(values) {
+		return fmt.Errorf("写多个寄存器响应数量 %d 与请求 %d 不一致", gotQty, len(values))
 	}
 	return nil
 }

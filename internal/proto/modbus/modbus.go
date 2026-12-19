@@ -15,6 +15,7 @@ const (
 	FCReadDiscreteInputs     byte = 0x02
 	FCReadHoldingRegisters   byte = 0x03
 	FCReadInputRegisters     byte = 0x04
+	FCWriteMultipleCoils     byte = 0x0F
 	FCWriteSingleCoil        byte = 0x05
 	FCWriteSingleRegister    byte = 0x06
 	FCWriteMultipleRegisters byte = 0x10
@@ -60,6 +61,8 @@ func FCName(fc byte) string {
 		return "读保持寄存器 (03)"
 	case FCReadInputRegisters:
 		return "读输入寄存器 (04)"
+	case FCWriteMultipleCoils:
+		return "写多个线圈 (15)"
 	case FCWriteSingleCoil:
 		return "写单个线圈 (05)"
 	case FCWriteSingleRegister:
@@ -269,6 +272,22 @@ func (b *Bank) HandlePDU(unit byte, pdu []byte) []byte {
 			return exception(fc, ExcIllegalDataAddress)
 		}
 		b.Coils[addr] = val == 0xFF00
+		return append([]byte(nil), pdu[:5]...)
+
+	case FCWriteMultipleCoils:
+		if len(pdu) < 6 {
+			return exception(fc, ExcIllegalDataValue)
+		}
+		addr, qty, byteCount := be16(pdu[1:3]), be16(pdu[3:5]), int(pdu[5])
+		if qty < 1 || qty > 1960 || byteCount != (int(qty)+7)/8 || len(pdu) != 6+byteCount {
+			return exception(fc, ExcIllegalDataValue)
+		}
+		if int(addr)+int(qty) > len(b.Coils) {
+			return exception(fc, ExcIllegalDataAddress)
+		}
+		for i, on := range UnpackBits(pdu[6:], int(qty)) {
+			b.Coils[int(addr)+i] = on
+		}
 		return append([]byte(nil), pdu[:5]...)
 
 	case FCWriteSingleRegister:
