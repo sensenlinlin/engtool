@@ -6,14 +6,14 @@
 
 - **Go 1.27+**，单二进制静态发布（Windows 下 `EngTool.exe` 约 15 MB）。
 - **MyGo v0.11 Native UI**：界面由 Go 描述、GPU 绘制，不启动 WebView，不需要 Bun/Node。
-- **模块化单体**：一个主程序、四组页面，共享链路、编解码、重连、定时发送、日志与录制底座。
+- **模块化单体**：一个主程序、五组 14 个页面，共享链路、编解码、重连、定时发送、日志、录制与 FTP 协议实现；后续按 `docs/ROADMAP.md` 同仓库孵化 EngBroker / EngEdge。
 
 ## 目录
 
 ```
 main.go / app.go      入口、窗口（最小 1180×740）、深色品牌侧栏、touch 节流重绘
 theme.go / icons.go   设计令牌与浅色工作台主题、卡片/面板/状态胶囊/深色控制台、24px 线性 SVG 图标
-page_*.go             12 个页面视图与交互
+page_*.go             14 个页面视图与交互（含 FTP 客户端/服务端）
 helpers.go             labeled/action 对齐、pageTitle、logPanel、termLog 等
 preview*_test.go      ui.Tester 无窗口截图渲染（空状态 / 带示例数据）
 logring.go            TCP 服务端页的日志环（含存盘）
@@ -24,6 +24,7 @@ internal/probe        CIDR 展开、扫描、ping（Windows IcmpSendEcho 无窗�
 internal/proto/mqttx  paho 客户端封装 + mochi-mqtt Broker 封装
 internal/proto/modbus CRC16、Bank、Master、TCPSlave、RTUSlave
 internal/proto/iec104 APCI/ASDU、Master、Slave
+internal/proto/ftpx   纯 Go FTP 服务端（PASV/EPSV、根目录沙箱、只读）+ 客户端（LIST/RETR/STOR/...）
 docs/                 使用手册、开发说明、screenshots/ 界面截图
 wiki/                 Wiki 源文件（同步到 Gitee / GitHub Wiki）
 scripts/sync-wiki.ps1 Wiki 同步脚本
@@ -57,7 +58,7 @@ TCP 服务端是监听型，不实现 Link，独立提供 `Start/Stop/Clients/Se
 ### 界面与主题
 
 - 根视图每帧 `c.SetTheme(appTheme())`，把冷灰画布、浅色输入底、蓝色强调色、圆角 8、间距 4 写入主题，内置控件统一跟随；自定义配色集中在 `theme.go` 的 `col*` 令牌。
-- 侧栏为自绘深蓝渐变列（`sidebar()`/`sideItem()`）：品牌徽标、四组 12 页（`navGroups`）、线性图标；当前页是蓝色渐变胶囊 + 投影，悬停项 `Hovered()` 叠浅色，`OnClick` 写 `App.page`。
+- 侧栏为自绘深蓝渐变列（`sidebar()`/`sideItem()`）：品牌徽标、五组 14 页（`navGroups`）、线性图标；当前页是蓝色渐变胶囊 + 投影，悬停项 `Hovered()` 叠浅色，`OnClick` 写 `App.page`。
 - 复用组件：`card`/`cardHead`（白底细边双层投影的表单卡片）、`panel`/`panelGrow`（带图标标题、计数 chip 与分割线的数据面板，可分配剩余高度）、`console`/`consolePanel`（深色圆角日志控制台）、`pill`（语义色状态胶囊）、`chip`/`readout`/`note`/`emptyState`/`tableHead`/`btn`/`primaryBtn`。
 - 图标在 `icons.go`：`mustSVG()` 包裹 24×24 线性 SVG（`stroke="currentColor"`），用 `ui.Icon(c, ic).Size(n, n).TextColor(...)` 着色缩放。
 - 新增页面请在 1180×740（窗口最小尺寸）下用 `ui.NewTester` 验证不裁切。
@@ -86,8 +87,14 @@ go vet ./...
 ```
 
 - 协议包都有环回测试（主站 ↔ 从站 / 本地监听）。
-- UI 测试覆盖：12 个页面渲染、侧栏点击切换、TCP 客户端真实回显并在渲染结果中出现 `RX ...` 行。
+- UI 测试覆盖：14 个页面渲染、侧栏点击切换、TCP 客户端真实回显并在渲染结果中出现 `RX ...` 行。
 - 预览渲染（跳过除非设置环境变量）：`ENGTOOL_PREVIEW_DIR` 渲染各页空状态；`ENGTOOL_PREVIEW_FILLED` 渲染带示例数据的截图（探测结果、真实回环收发日志、MQTT 消息、Modbus 读写与从站数据、IEC104 总召唤点表）。
+
+## FTP（`internal/proto/ftpx`）
+
+- 服务端仅被动模式（`PASV`/`EPSV`，数据端口动态分配）；`resolve()` 以 `path.Clean("/"+v)` 归一后拼接根目录并用 `filepath.Rel` 校验，`..`、反斜杠、绝对路径都限制在根目录内。
+- 匿名规则：`User` 为空或 `anonymous` 时任意用户名密码通过；否则必须匹配 `User`/`Pass`；`ReadOnly` 拒绝上传/删除/新建/重命名。
+- 客户端 `PASV` 失败回退 `EPSV`，数据连接取控制连接对端 IP 以穿透 NAT；`ParseListing` 兼容 Unix / DOS / MLSD 列表；密码在日志中显示为 `***`。
 
 ## 扩展步骤
 

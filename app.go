@@ -35,6 +35,10 @@ var navGroups = []struct {
 		{"modbustcp", "Modbus TCP", iconGlobe},
 		{"iecmaster", "IEC104 主站", iconZap},
 	}},
+	{"文件传输", []navItem{
+		{"ftpclient", "FTP 客户端", iconFolder},
+		{"ftpserver", "FTP 服务端", iconServer},
+	}},
 	{"服务模拟", []navItem{
 		{"mqttbroker", "MQTT Broker", iconRadio},
 		{"modbusslave", "Modbus 从站", iconCpu},
@@ -62,6 +66,8 @@ type App struct {
 	modbusSlv  *modbusSlavePage
 	iecMaster  *iecMasterPage
 	iecSlave   *iecSlavePage
+	ftpClient  *ftpClientPage
+	ftpServer  *ftpserverPage
 
 	dirty atomic.Bool
 }
@@ -80,6 +86,8 @@ func newApp() *App {
 	a.modbusSlv = newModbusSlavePage(a)
 	a.iecMaster = newIECMasterPage(a)
 	a.iecSlave = newIECSlavePage(a)
+	a.ftpClient = newFTPClientPage(a)
+	a.ftpServer = newFTPServerPage(a)
 	return a
 }
 
@@ -195,6 +203,10 @@ func (a *App) view(c *ui.Context) {
 				a.iecMaster.view(c, a)
 			case "iecslave":
 				a.iecSlave.view(c, a)
+			case "ftpclient":
+				a.ftpClient.view(c, a)
+			case "ftpserver":
+				a.ftpServer.view(c, a)
 			}
 		})
 	})

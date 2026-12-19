@@ -27,6 +27,8 @@ func TestEveryPageRenders(t *testing.T) {
 		{"modbusslave", "Modbus TCP / RTU 从站"},
 		{"iecmaster", "IEC 60870-5-104 控制站"},
 		{"iecslave", "被控站：应答 STARTDT/TESTFR"},
+		{"ftpclient", "连接 FTP 服务器"},
+		{"ftpserver", "内置 FTP 服务器"},
 	}
 	tt := ui.NewTester(a.view, 1280, 820)
 	for _, pg := range pages {

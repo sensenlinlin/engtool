@@ -162,4 +162,70 @@ func TestRenderFilledPreviews(t *testing.T) {
 		}
 		_ = slave.Close()
 	}
+
+	// ftp server + client against a temp directory
+	ftpRoot := t.TempDir()
+	for _, f := range []struct{ name, body string }{
+		{"commissioning-report.txt", "EngTool bench report v0.3\n"},
+		{"firmware.bin", "binary firmware image placeholder\n"},
+	} {
+		if err := os.WriteFile(filepath.Join(ftpRoot, f.name), []byte(f.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(ftpRoot, "logs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ftpRoot, "logs", "run-20261219.log"), []byte("boot ok\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.page = "ftpserver"
+	sp := a.ftpServer
+	sp.addr = "127.0.0.1:0"
+	sp.rootDir = ftpRoot
+	sp.toggle(a)
+	deadline := time.Now().Add(3 * time.Second)
+	var ftpAddr string
+	for time.Now().Before(deadline) {
+		sp.mu.Lock()
+		if sp.srv != nil {
+			ftpAddr = sp.srv.Addr()
+		}
+		sp.mu.Unlock()
+		if ftpAddr != "" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ftpAddr != "" {
+		host, port, _ := net.SplitHostPort(ftpAddr)
+		a.page = "ftpclient"
+		cp := a.ftpClient
+		cp.host, cp.port = host, port
+		cp.dirInput = "/"
+		cp.toggleConnect(a)
+		deadline = time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			cp.mu.Lock()
+			ok := cp.connected
+			cp.mu.Unlock()
+			if ok {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		time.Sleep(120 * time.Millisecond)
+		cp.selRow = 1
+		tt.Frame()
+		shot("ftpclient_filled", tt.Image())
+		cp.toggleConnect(a)
+		time.Sleep(60 * time.Millisecond)
+
+		a.page = "ftpserver"
+		sp.refreshEntries()
+		tt.Frame()
+		shot("ftpserver_filled", tt.Image())
+		sp.toggle(a)
+		time.Sleep(30 * time.Millisecond)
+	}
 }

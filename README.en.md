@@ -1,12 +1,12 @@
 # EngTool — Engineering Debugging Toolkit
 
-A desktop toolbox for field commissioning: LAN scanning, ping, telnet, raw serial / TCP / UDP terminals, MQTT (tcp / ssl / ws / wss), Modbus and IEC104 masters plus slave simulators — all in one Go + [MyGo](https://mygo.egoist.dev) native-UI program (Windows / macOS / Linux).
+A desktop toolbox for field commissioning: LAN scanning, ping, telnet, raw serial / TCP / UDP terminals, MQTT (tcp / ssl / ws / wss), Modbus and IEC104 masters plus slave simulators, an FTP client/server — all in one Go + [MyGo](https://mygo.egoist.dev) native-UI program (Windows / macOS / Linux).
 
 The project is mirrored on three code hosts — view the code, download releases and open issues on any of them:
 
-- **AtomGit**: <https://atomgit.com/sensenlin91/engtool> (releases: <https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.1>)
-- **Gitee**: <https://gitee.com/sensenlin/engtool> (releases: <https://gitee.com/sensenlin/engtool/releases/tag/v0.2.1>)
-- **GitHub**: <https://github.com/sensenlinlin/engtool> (releases: <https://github.com/sensenlinlin/engtool/releases/tag/v0.2.1>)
+- **AtomGit**: <https://atomgit.com/sensenlin91/engtool> (releases: <https://atomgit.com/sensenlin91/engtool/releases/tag/v0.3.0>)
+- **Gitee**: <https://gitee.com/sensenlin/engtool> (releases: <https://gitee.com/sensenlin/engtool/releases/tag/v0.3.0>)
+- **GitHub**: <https://github.com/sensenlinlin/engtool> (releases: <https://github.com/sensenlinlin/engtool/releases/tag/v0.3.0>)
 
 > Feedback: open an issue on any of the three platforms (include version, page, reproduction steps and logs). Issues are checked and fixed daily at 09:30 (UTC+8), with code, docs and Wiki kept in sync.
 
@@ -23,6 +23,8 @@ The project is mirrored on three code hosts — view the code, download releases
 | ![MQTT client](docs/screenshots/03-mqtt.png) | ![Modbus TCP master](docs/screenshots/04-modbus.png) |
 | IEC104 master (interrogation / command / point table) | Modbus slave simulator (simulated data areas) |
 | ![IEC104 master](docs/screenshots/05-iec104.png) | ![Modbus slave simulator](docs/screenshots/06-simulator.png) |
+| FTP client (browse / upload / download) | FTP server (root sandbox / permissions / logs) |
+| ![FTP client](docs/screenshots/07-ftp-client.png) | ![FTP server](docs/screenshots/08-ftp-server.png) |
 
 > Screenshots are rendered headlessly by `ui.Tester` (1280×820) from the real UI, with sample data. Regenerate with `ENGTOOL_PREVIEW_FILLED=<dir> go test -run TestRenderFilledPreviews .` and copy `*_filled.png` to `docs/screenshots/01-probe.png` etc.
 
@@ -38,20 +40,22 @@ The project is mirrored on three code hosts — view the code, download releases
 | Simulators | MQTT broker | Built-in broker (mochi-mqtt) accepting anonymous clients |
 | | Modbus slave | Modbus TCP / RTU slave, 100 points in four areas, optional auto-incrementing input registers |
 | | IEC104 slave | Answers STARTDT/STOPDT/TESTFR, interrogation and single commands; periodic or manual uploads |
+| File transfer | FTP client | Passive mode (PASV / EPSV) against standard FTP servers: browse, enter/up, mkdir, delete, upload a local file, download the selected file (Save As), full command/response log |
+| | FTP server | Built-in passive-mode FTP server: sandboxed root, anonymous or user/password, read-only switch, root picker, file listing and connection/transfer log |
 
 ## Download & Install
 
-Release `v0.2.1` is published on all three hosts with the same assets:
+Release `v0.3.0` is published on all three hosts with the same assets:
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows | `engtool-setup-0.2.1-amd64.exe` | Installer (recommended, ~5 MB) |
+| Windows | `engtool-setup-0.3.0-amd64.exe` | Installer (recommended, ~5 MB) |
 | | `EngTool.exe` | Portable single executable (~15 MB, no runtime dependencies) |
-| | `EngTool-v0.2.1-windows-amd64-portable.zip` | Portable exe + installer + READMEs |
-| macOS | `EngTool-0.2.1-darwin-universal.zip` | Universal `.app` (Apple Silicon + Intel, macOS 12+). Unsigned / unnotarized: right-click → Open on first launch, or run `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
-| Linux | `engtool-0.2.1-linux-amd64.tar.gz` | Executable + desktop entry; extract and run `./engtool` |
-| | `engtool_0.2.1_amd64.deb` | Debian / Ubuntu package (`sudo dpkg -i`) |
-| | `engtool-0.2.1-1.x86_64.rpm` | Fedora / RHEL package (`sudo rpm -i`) |
+| | `EngTool-v0.3.0-windows-amd64-portable.zip` | Portable exe + installer + READMEs |
+| macOS | `EngTool-0.3.0-darwin-universal.zip` | Universal `.app` (Apple Silicon + Intel, macOS 12+). Unsigned / unnotarized: right-click → Open on first launch, or run `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
+| Linux | `engtool-0.3.0-linux-amd64.tar.gz` | Executable + desktop entry; extract and run `./engtool` |
+| | `engtool_0.3.0_amd64.deb` | Debian / Ubuntu package (`sudo dpkg -i`) |
+| | `engtool-0.3.0-1.x86_64.rpm` | Fedora / RHEL package (`sudo rpm -i`) |
 
 - Download from the releases page of any of the three hosts above.
 - Verify with the SHA-256 listed on each release page (`sha256sum` on Linux/macOS, `Get-FileHash` / `certutil -hashfile` on Windows).
@@ -91,6 +95,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 3. **MQTT**: open "MQTT Broker" → start broker (default 1883); open "MQTT 客户端" → protocol `tcp`, broker address `127.0.0.1:1883` → connect → subscribe `bench/#` → publish `bench/test` = `hello` → the message appears in the list. `ssl` / `ws` / `wss` are available from the protocol dropdown (defaults 8883 / 8083 / 8084).
 4. **TCP loopback**: open "TCP 服务端" → listen on `0.0.0.0:9000`; open "TCP 客户端" → connect to `127.0.0.1:9000` → send `hello\r\n` and see it in both logs.
 5. **Scan**: open "扫描 · ping · telnet" → "填入本机网段" → "开始扫描" — runs in the background without opening console windows; results show IP, latency, hostname and open ports.
+6. **FTP**: open "FTP 服务端" → the root defaults to `%AppData%\EngTool\ftp-root` (editable) → "启动服务" (default `0.0.0.0:2121`); switch to "FTP 客户端" → host `127.0.0.1`, port `2121`, user `anonymous` → "连接" → pick a local file with "选择…" → "上传到当前目录"; select a file in the list and click "下载选中文件" to download it.
 
 ## Documentation & Wiki
 
@@ -98,6 +103,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 | --- | --- |
 | User manual (every field, button and self-test) | [docs/使用手册.md](docs/使用手册.md) |
 | Developer guide (architecture, extending, tests, release, Wiki rules) | [docs/开发说明.md](docs/开发说明.md) |
+| Roadmap (competitor benchmarks, product split, business model, daily iteration) | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Chinese README | [README.md](README.md) |
 | UI screenshots | [docs/screenshots/](docs/screenshots/) |
 | Wiki sources (synced with code) | [wiki/](wiki/) (includes `导航.md` index) |
@@ -113,7 +119,7 @@ Wiki rule: `wiki/` is the single source of truth. Any commit that changes behavi
 engtool/
 ├── main.go / app.go        entry, window (min 1180×740), dark brand sidebar, 80 ms throttled repaint
 ├── theme.go / icons.go     design tokens, light workbench theme, cards/panels/status pills/dark console, 24px line SVG icons
-├── page_*.go               page views & interactions (native UI, pure Go)
+├── page_*.go               14 page views & interactions (native UI, pure Go)
 ├── helpers.go / logring.go labeled/action alignment & termLog cache, TCP server log ring
 ├── internal/
 │   ├── codec/              ASCII (escapes) / HEX encode & decode
@@ -123,8 +129,9 @@ engtool/
 │   └── proto/
 │       ├── mqttx/          MQTT client / embedded broker (paho + mochi-mqtt)
 │       ├── modbus/         CRC16, PDU, Bank, RTU/TCP master & slaves
-│       └── iec104/         APCI/ASDU codec, master, slave
-├── docs/                   manual, developer guide, screenshots/
+│       ├── iec104/         APCI/ASDU codec, master, slave
+│       └── ftpx/           pure-Go FTP server (sandboxed root, passive) & FTP client
+├── docs/                   manual, developer guide, ROADMAP, screenshots/
 ├── wiki/                   Wiki sources (synced to Gitee / GitHub wikis)
 ├── scripts/                Wiki sync script
 └── resources/              app icon
@@ -135,6 +142,7 @@ Core rule: the UI only calls pure-Go `internal/*` packages. Background goroutine
 ## Data & Recordings
 
 - Recordings directory: `%AppData%\EngTool\recordings\` on Windows (`~/.config/EngTool/recordings` on Linux, `~/Library/Application Support/EngTool/recordings` on macOS), decided by `os.UserConfigDir()`.
+- FTP server default root: `%AppData%\EngTool\ftp-root` (`~/.config/EngTool/ftp-root` on Linux, `~/Library/Application Support/EngTool/ftp-root` on macOS); FTP client downloads go to the `recordings` directory when no save path is given.
 - Enabling "接收存盘" creates a pair of files:
   - `<page>-<timestamp>.log` — full readable log with time, direction (TX/RX/SYS/ERR), hex and ASCII
   - `<page>-<timestamp>.rx` — raw received bytes only, for replay or feeding other tools

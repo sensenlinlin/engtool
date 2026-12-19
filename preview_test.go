@@ -24,7 +24,7 @@ func TestRenderPreviews(t *testing.T) {
 	}
 	a := newApp()
 	tt := ui.NewTester(a.view, 1280, 820)
-	pages := []string{"probe", "serial", "tcpclient", "tcpserver", "udp", "mqttclient", "mqttbroker", "modbusrtu", "modbustcp", "modbusslave", "iecmaster", "iecslave"}
+	pages := []string{"probe", "serial", "tcpclient", "tcpserver", "udp", "mqttclient", "mqttbroker", "modbusrtu", "modbustcp", "modbusslave", "iecmaster", "iecslave", "ftpclient", "ftpserver"}
 	for _, pg := range pages {
 		a.page = pg
 		tt.Frame()

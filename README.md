@@ -1,12 +1,12 @@
 # EngTool 工程调试工具
 
-面向工程现场调试的桌面工具箱：局域网扫描、ping、telnet，串口 / TCP / UDP 原始收发，MQTT（tcp / ssl / ws / wss）、Modbus、IEC104 主站与从站模拟，全部装在一个 Go + [MyGo](https://mygo.egoist.dev) 原生 UI 程序里（Windows / macOS / Linux）。
+面向工程现场调试的桌面工具箱：局域网扫描、ping、telnet，串口 / TCP / UDP 原始收发，MQTT（tcp / ssl / ws / wss）、Modbus、IEC104 主站与从站模拟、FTP 客户端/服务端，全部装在一个 Go + [MyGo](https://mygo.egoist.dev) 原生 UI 程序里（Windows / macOS / Linux）。
 
 三个平台都可以查看代码、下载 Release、提交问题：
 
-- **AtomGit**：<https://atomgit.com/sensenlin91/engtool>（Release：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.1>）
-- **Gitee**：<https://gitee.com/sensenlin/engtool>（Release：<https://gitee.com/sensenlin/engtool/releases/tag/v0.2.1>）
-- **GitHub**：<https://github.com/sensenlinlin/engtool>（Release：<https://github.com/sensenlinlin/engtool/releases/tag/v0.2.1>）
+- **AtomGit**：<https://atomgit.com/sensenlin91/engtool>（Release：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.3.0>）
+- **Gitee**：<https://gitee.com/sensenlin/engtool>（Release：<https://gitee.com/sensenlin/engtool/releases/tag/v0.3.0>）
+- **GitHub**：<https://github.com/sensenlinlin/engtool>（Release：<https://github.com/sensenlinlin/engtool/releases/tag/v0.3.0>）
 
 > 问题反馈：在任一平台的 Issues 提交即可（附版本、页面、复现步骤与日志）；维护者每天 09:30 定时查看三个平台的 Issue 并修复，修复后同步更新代码、文档与 Wiki。
 
@@ -23,6 +23,8 @@
 | ![MQTT 客户端](docs/screenshots/03-mqtt.png) | ![Modbus TCP 主站](docs/screenshots/04-modbus.png) |
 | IEC104 主站（总召唤 / 遥控 / 点表） | Modbus 从站模拟（模拟数据区） |
 | ![IEC104 主站](docs/screenshots/05-iec104.png) | ![Modbus 从站模拟](docs/screenshots/06-simulator.png) |
+| FTP 客户端（浏览 / 上传 / 下载） | FTP 服务端（根目录沙箱 / 权限 / 日志） |
+| ![FTP 客户端](docs/screenshots/07-ftp-client.png) | ![FTP 服务端](docs/screenshots/08-ftp-server.png) |
 
 > 截图由 `ui.Tester` 无窗口渲染（1280×820）生成，与实际界面一致；重新生成：`ENGTOOL_PREVIEW_FILLED=<目录> go test -run TestRenderFilledPreviews .`，再把 `*_filled.png` 命名到 `docs/screenshots/01-probe.png` 等文件名。
 
@@ -38,20 +40,22 @@
 | 服务模拟 | MQTT Broker | 内置 MQTT Broker（mochi-mqtt），允许匿名连接，现场可当服务端 |
 | | Modbus 从站模拟 | Modbus TCP / RTU 从站，100 点四区模拟（线圈、离散输入、保持寄存器、输入寄存器），输入寄存器可自动递增 |
 | | IEC104 从站模拟 | 应答 STARTDT/STOPDT/TESTFR、总召唤、单点遥控；周期或手动上送遥信/遥测 |
+| 文件传输 | FTP 客户端 | 被动模式（PASV / EPSV）连接标准 FTP：浏览/进入/上级/新建/删除目录，上传本地文件、下载选中文件（另存为），完整命令与响应日志 |
+| | FTP 服务端 | 内置被动模式 FTP 服务器：根目录沙箱、匿名或账号密码、只读/可写开关、选择根目录、根目录文件列表与连接/收发日志 |
 
 ## 下载安装
 
-三平台同步发布 `v0.2.1`，附件一致：
+三平台同步发布 `v0.3.0`，附件一致：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows | `engtool-setup-0.2.1-amd64.exe` | 安装版（推荐，约 5 MB） |
+| Windows | `engtool-setup-0.3.0-amd64.exe` | 安装版（推荐，约 5 MB） |
 | | `EngTool.exe` | 便携版，双击即用（约 15 MB，无运行时依赖） |
-| | `EngTool-v0.2.1-windows-amd64-portable.zip` | 便携版 + 安装包 + README 打包 |
-| macOS | `EngTool-0.2.1-darwin-universal.zip` | 通用版 `.app`（Apple Silicon + Intel，macOS 12+）。未签名/未公证：首次需右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
-| Linux | `engtool-0.2.1-linux-amd64.tar.gz` | 可执行文件 + 桌面入口，解压即可运行（`./engtool`） |
-| | `engtool_0.2.1_amd64.deb` | Debian / Ubuntu 安装包（`sudo dpkg -i`） |
-| | `engtool-0.2.1-1.x86_64.rpm` | Fedora / RHEL 系安装包（`sudo rpm -i`） |
+| | `EngTool-v0.3.0-windows-amd64-portable.zip` | 便携版 + 安装包 + README 打包 |
+| macOS | `EngTool-0.3.0-darwin-universal.zip` | 通用版 `.app`（Apple Silicon + Intel，macOS 12+）。未签名/未公证：首次需右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/EngTool.app` |
+| Linux | `engtool-0.3.0-linux-amd64.tar.gz` | 可执行文件 + 桌面入口，解压即可运行（`./engtool`） |
+| | `engtool_0.3.0_amd64.deb` | Debian / Ubuntu 安装包（`sudo dpkg -i`） |
+| | `engtool-0.3.0-1.x86_64.rpm` | Fedora / RHEL 系安装包（`sudo rpm -i`） |
 
 - 下载地址：上述三个平台的 Release 页任选其一。
 - 校验：每个 Release 页列出 SHA-256；Windows 可用 `Get-FileHash <文件> -Algorithm SHA256` 或 `certutil -hashfile <文件> SHA256`，Linux/macOS 用 `sha256sum`。
@@ -91,6 +95,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 3. **MQTT**：侧栏「MQTT Broker」→ 启动 Broker（默认 1883）；切到「MQTT 客户端」→ 协议选 `tcp`、Broker 地址 `127.0.0.1:1883` → 连接 → 订阅 `bench/#` → 发布主题 `bench/test`、内容 `hello` → 点发布，消息列表应收到 `hello`。页面也支持 `ssl` / `ws` / `wss`（分别自动补 8883 / 8083 / 8084）。
 4. **TCP 回环**：侧栏「TCP 服务端」→ 监听 `0.0.0.0:9000`；切到「TCP 客户端」→ 连接 `127.0.0.1:9000` → 发送 `hello\r\n`（ASCII 模式支持转义），两端日志可见收发数据与字节统计。
 5. **扫描**：侧栏「扫描 · ping · telnet」→ 点「填入本机网段」→「开始扫描」，后台执行（不会弹黑框），结果列表给出 IP、延迟、主机名与开放端口。
+6. **FTP**：侧栏「FTP 服务端」→ 根目录默认 `%AppData%\EngTool\ftp-root`（可改）→「启动服务」（默认 `0.0.0.0:2121`）；切到「FTP 客户端」→ 主机 `127.0.0.1`、端口 `2121`、用户名 `anonymous` →「连接」→ 点「选择…」选一个本地文件 →「上传到当前目录」；选中列表文件点「下载选中文件」，在根目录或保存路径确认结果。
 
 ## 文档与 Wiki
 
@@ -98,6 +103,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 | --- | --- |
 | 使用手册（每个页面的字段与自测步骤） | [docs/使用手册.md](docs/使用手册.md) |
 | 开发说明（架构、扩展、测试、发布、Wiki 维护） | [docs/开发说明.md](docs/开发说明.md) |
+| 演进路线图（竞品对标、产品拆分、商业化、每日迭代） | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | English README | [README.en.md](README.en.md) |
 | 界面截图 | [docs/screenshots/](docs/screenshots/) |
 | 仓库 Wiki 源文件（随代码同步） | [wiki/](wiki/)（含 `导航.md` 页面索引） |
@@ -113,7 +119,7 @@ Wiki 维护规则：`wiki/` 是 Wiki 的单一事实来源；任何改动功能�
 engtool/
 ├── main.go / app.go        入口、窗口（最小 1180×740）、深色品牌侧栏、80ms 节流重绘
 ├── theme.go / icons.go     设计令牌与浅色工作台主题、卡片/面板/状态胶囊/深色控制台、24px 线性 SVG 图标
-├── page_*.go               各页面视图与交互（Native UI，纯 Go）
+├── page_*.go               14 个页面的视图与交互（Native UI，纯 Go）
 ├── helpers.go / logring.go labeled/action 对齐与 termLog 缓存、TCP 服务端日志环
 ├── internal/
 │   ├── codec/              ASCII(转义) / HEX 编解码
@@ -123,8 +129,9 @@ engtool/
 │   └── proto/
 │       ├── mqttx/          MQTT 客户端 / 内嵌 Broker（paho + mochi-mqtt）
 │       ├── modbus/         CRC16、PDU、Bank、RTU/TCP 主站与从站
-│       └── iec104/         APCI/ASDU 编解码、主站、从站
-├── docs/                   使用手册、开发说明、screenshots/ 界面截图
+│       ├── iec104/         APCI/ASDU 编解码、主站、从站
+│       └── ftpx/           纯 Go FTP 服务端（根目录沙箱、被动模式）与 FTP 客户端
+├── docs/                   使用手册、开发说明、路线图 ROADMAP、screenshots/ 界面截图
 ├── wiki/                   Wiki 源文件（同步到 Gitee / GitHub Wiki）
 ├── scripts/                Wiki 同步脚本
 └── resources/              应用图标
@@ -135,6 +142,7 @@ engtool/
 ## 数据与存盘位置
 
 - 记录文件目录：`%AppData%\EngTool\recordings\`（Windows；Linux 为 `~/.config/EngTool/recordings`，macOS 为 `~/Library/Application Support/EngTool/recordings`），由 `os.UserConfigDir()` 决定。
+- FTP 服务端默认根目录：`%AppData%\EngTool\ftp-root`（Linux `~/.config/EngTool/ftp-root`，macOS `~/Library/Application Support/EngTool/ftp-root`）；FTP 客户端下载未填保存路径时存到同级的 `recordings` 目录。
 - 每次「接收存盘」生成一对文件：
   - `<页面>-<时间戳>.log` —— 带日期时间、方向（TX/RX/SYS/ERR）、十六进制与 ASCII 的完整记录
   - `<页面>-<时间戳>.rx` —— 仅收到的原始字节流，便于事后回放或喂给其他工具
@@ -147,6 +155,7 @@ engtool/
 - 问题反馈：AtomGit / Gitee / GitHub 三个平台的 Issues 均可，定时任务每天 09:30 检查并修复
 - 截图更新：`ENGTOOL_PREVIEW_FILLED=<目录> go test -run TestRenderFilledPreviews .` 生成带示例数据的页面截图（空状态页面用 `ENGTOOL_PREVIEW_DIR=<目录> go test -run TestRenderPreviews .`），再命名到 `01-probe.png` 等文件名
 - 需要改文档时英文 README 同步更新
+- 每日迭代按 [docs/ROADMAP.md](docs/ROADMAP.md) 的队列推进：每天一个小步（代码 + 测试 + docs/wiki 同提交），跟随市场调整优先级
 
 ## License
 

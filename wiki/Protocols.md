@@ -107,6 +107,23 @@ SYS C_IC_NA_1 总召唤 CA=1 COT=激活确认(7) 对象=1
 - Broker（内嵌 mochi-mqtt）：TCP 监听，允许匿名连接（无用户名密码校验），无 TLS/WebSocket；适合实验室内网联调，不建议直接暴露到不可信网络。
 - 日志：订阅成功、连接/断开、发布 TX（含 QoS 与内容）；收到的消息显示时间、主题、QoS、retained 标记与内容（可打印文本附带 HEX，否则仅 HEX）。
 
+## FTP
+
+- **客户端**：被动模式（优先 `PASV`，失败或 IPv6 用 `EPSV`），数据连接使用控制连接对端地址以穿透 NAT；支持 `USER/PASS/TYPE I/PWD/CWD/MKD/RMD/DELE/RNFR+RNTO/SIZE/LIST/RETR/STOR/QUIT`；`LIST` 响应兼容 Unix `ls -l`、DOS/IIS、MLSD 格式；控制命令 20 秒超时，密码在日志中显示 `***`。
+- **服务端**：被动模式（`PASV`/`EPSV`），`LIST` 输出 Unix 风格并按目录优先排序；路径经归一化后限制在根目录（`..`/反斜杠/绝对路径都不能越界）；可选匿名或账号密码、只读模式；`PORT/EPRT`、`REST`、`AUTH TLS` 返回 502。
+- **日志示例**：
+  ```
+  → USER anonymous
+  ← 331 Password required for anonymous
+  → PASS ***
+  ← 230 User logged in, proceed
+  → PASV
+  ← 227 Entering Passive Mode (127,0,0,1,201,9)
+  → LIST /
+  ← 150 Here comes the directory listing
+  ← 226 Directory send OK
+  ```
+
 ## 已知限制汇总
 
 - 串口独占；RTU 从站以 5 ms 读空闲间隔近似帧间隔，过低波特率下长帧可能被拆分。
@@ -116,4 +133,5 @@ SYS C_IC_NA_1 总召唤 CA=1 COT=激活确认(7) 对象=1
 - 网络扫描仅 IPv4，单次最多 1024 个地址。
 - MQTT 客户端支持 ws/wss（默认路径 `/mqtt`），但内嵌 Broker 只监听 TCP，不含 TLS/WebSocket；需要 TLS 或 WebSocket 联调时连接外部 Broker。
 - 内嵌 Broker 无认证、无 TLS。
+- FTP 仅被动模式、明文（无 FTPS/AUTH TLS），不支持主动模式 `PORT/EPRT`、断点续传 `REST` 与 MLSD 列表命令（可解析服务端 MLSx 格式但客户端只发 LIST）。
 - 界面日志单行显示上限 420 字符（文件完整）。

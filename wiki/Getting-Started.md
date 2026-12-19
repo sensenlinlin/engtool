@@ -4,13 +4,13 @@
 
 ### 直接运行现成程序
 
-- 三平台同步发布 `v0.2.1`，附件相同，下载页任选其一：
-  - AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.2.1>
-  - Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.2.1>
-  - GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.2.1>
-- Windows：`engtool-setup-0.2.1-amd64.exe`（安装版）、`EngTool.exe`（便携版，约 15 MB）、`EngTool-v0.2.1-windows-amd64-portable.zip`
-- macOS：`EngTool-0.2.1-darwin-universal.zip`（Apple Silicon + Intel 通用 `.app`，macOS 12+；未签名，首次右键 → 打开或 `xattr -dr com.apple.quarantine /Applications/EngTool.app`）
-- Linux：`engtool-0.2.1-linux-amd64.tar.gz`（解压运行 `./engtool`）、`engtool_0.2.1_amd64.deb`、`engtool-0.2.1-1.x86_64.rpm`
+- 三平台同步发布 `v0.3.0`，附件相同，下载页任选其一：
+  - AtomGit：<https://atomgit.com/sensenlin91/engtool/releases/tag/v0.3.0>
+  - Gitee：<https://gitee.com/sensenlin/engtool/releases/tag/v0.3.0>
+  - GitHub：<https://github.com/sensenlinlin/engtool/releases/tag/v0.3.0>
+- Windows：`engtool-setup-0.3.0-amd64.exe`（安装版）、`EngTool.exe`（便携版，约 15 MB）、`EngTool-v0.3.0-windows-amd64-portable.zip`
+- macOS：`EngTool-0.3.0-darwin-universal.zip`（Apple Silicon + Intel 通用 `.app`，macOS 12+；未签名，首次右键 → 打开或 `xattr -dr com.apple.quarantine /Applications/EngTool.app`）
+- Linux：`engtool-0.3.0-linux-amd64.tar.gz`（解压运行 `./engtool`）、`engtool_0.3.0_amd64.deb`、`engtool-0.3.0-1.x86_64.rpm`
 - 本地构建产物位于 `build/windows-amd64/`、`build/darwin-universal/`、`build/linux-amd64/`
 
 ### 从源码运行
@@ -46,12 +46,13 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64   # 三�
 
 ## 3. 界面速览
 
-左侧导航分为四组：
+左侧导航分为五组：
 
 1. **网络探测**：`扫描 · ping · telnet`
 2. **收发终端**：`串口`、`TCP 客户端`、`TCP 服务端`、`UDP`
 3. **协议主站**：`MQTT 客户端`、`Modbus RTU`、`Modbus TCP`、`IEC104 主站`
-4. **服务模拟**：`MQTT Broker`、`Modbus 从站`、`IEC104 从站`
+4. **文件传输**：`FTP 客户端`、`FTP 服务端`
+5. **服务模拟**：`MQTT Broker`、`Modbus 从站`、`IEC104 从站`
 
 每个页面顶部是参数与状态，中部是发送/操作区，底部是结果或日志列表；日志列表可选中复制。
 
@@ -89,5 +90,12 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64   # 三�
 ### 4.5 网段扫描
 
 侧栏「扫描 · ping · telnet」→ 点「填入本机网段」→ 按需修改端口列表 →「开始扫描」。结果列表在发现主机时实时增加。
+
+### 4.6 FTP
+
+1. 侧栏「FTP 服务端」→ 根目录默认 `%AppData%\EngTool\ftp-root`（可改或「选择目录…」）→「启动服务」（默认 `0.0.0.0:2121`）。
+2. 侧栏「FTP 客户端」→ 主机 `127.0.0.1`、端口 `2121`、用户名 `anonymous` →「连接」→ 目录列表显示根目录内容。
+3. 「选择…」选一个本地文件 →「上传到当前目录」→ 列表出现该文件；选中后点「下载选中文件」，日志显示 `RETR` 与保存路径。
+4. 可在客户端「新目录名」+「新建」、「删除」、路径框 +「进入」/「上一级」管理远端目录；FTP 日志完整记录请求与响应。
 
 下一步：阅读 [使用手册](User-Guide) 了解每个字段的细节；遇到问题看 [FAQ](FAQ)。

@@ -1,5 +1,21 @@
 # 更新日志
 
+## v0.3.0（2026-12-19）
+
+### 新增
+
+- **FTP 客户端**（侧栏「文件传输」→「FTP 客户端」）：被动模式（`PASV`，失败或 IPv6 回退 `EPSV`）连接标准 FTP 服务器；登录（匿名或账号密码）、目录浏览/进入/上一级/刷新、新建目录、删除（文件/空目录）、选择本地文件上传、选中文件下载/另存为、双击目录进入或双击文件下载；目录列表带名称/大小/修改时间/类型、选中高亮，自动解析 Unix / DOS / MLSD 列表；完整请求响应日志（密码显示 `***`；控制命令 20 秒超时）。
+- **FTP 服务端**（侧栏「文件传输」→「FTP 服务端」）：内置纯 Go 被动模式 FTP 服务器，默认 `0.0.0.0:2121`、根目录默认 `%AppData%\EngTool\ftp-root`（可选择目录、启动时自动创建）；支持 `USER/PASS/SYST/FEAT/OPTS/NOOP/TYPE/MODE/STRU/PWD/CWD/CDUP/PASV/EPSV/LIST/NLST/SIZE/MDTM/RETR/STOR/DELE/MKD/RMD/RNFR/RNTO/QUIT` 等；匿名（留空或 anonymous）或指定用户名密码；「允许上传/删除/新建目录」取消即只读；根目录文件列表与服务日志（连接/登录/命令/传输字节数）。路径归一化 + `filepath.Rel` 校验，`..`、反斜杠、绝对路径都无法越出根目录。
+- **协议库** `internal/proto/ftpx`：服务端 + 客户端 + LIST 解析（Unix/DOS/MLSD），含环回、鉴权/只读、越界保护、EPSV 等测试；服务端/客户端日志脱敏与多行响应解析。
+- **路线图与商业化**：新增 `docs/ROADMAP.md` 与 Wiki [Roadmap](Roadmap)：对标摩尔信使 MThings、弓口虫 104 工具、Modbus32、EMQX、edgeCore/联犀类网关；产品拆分路线（免费开源 EngTool Bench → EngBroker → EngEdge，共享 Go 内核，核心 MIT、GPL 项目只做行为对标）与每日迭代机制（Issue 巡检 + 每日一更 + 每周小版本 + 每月复盘）。
+- **界面**：侧栏新增「文件传输」分组（FTP 客户端 / FTP 服务端）；新增 2 张界面截图 `docs/screenshots/07-ftp-client.png`、`08-ftp-server.png`；README 截图、功能表、自测与架构速览同步更新。
+
+### 说明
+
+- FTP 仅被动模式、明文传输（不支持 `PORT/EPRT` 主动模式、`REST` 断点续传与 `AUTH TLS`），建议在可信内网使用。
+
+---
+
 ## v0.2.1（2026-12-18）
 
 ### 打包优化

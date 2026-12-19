@@ -1,7 +1,7 @@
 {
   "name": "EngTool",
   "identifier": "com.example.engtool",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "out": "build",
   "linux": {
     "webview": false
