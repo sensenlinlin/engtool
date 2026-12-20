@@ -30,16 +30,125 @@ type Options struct {
 	Log func(line string)
 }
 
+// Progress reports transfer progress: done bytes are in place on the
+// receiving side (including any resume offset) out of total bytes; total is
+// -1 when the size is unknown. It fires once before the first byte, at most
+// about 20 times per second while data flows, and once when the transfer
+// ends (successfully or not).
+type Progress func(done, total int64)
+
+// progressInterval throttles Progress callbacks during a transfer.
+const progressInterval = 50 * time.Millisecond
+
+// progressMeter counts transferred bytes and feeds a Progress callback.
+type progressMeter struct {
+	cb    Progress
+	base  int64 // bytes already present before this transfer (resume offset)
+	total int64
+	done  int64
+	last  time.Time
+}
+
+func newProgressMeter(cb Progress, base, total int64) *progressMeter {
+	m := &progressMeter{cb: cb, base: base, total: total}
+	m.emit()
+	return m
+}
+
+func (m *progressMeter) emit() {
+	if m.cb != nil {
+		m.last = time.Now()
+		m.cb(m.base+m.done, m.total)
+	}
+}
+
+func (m *progressMeter) add(n int64) {
+	m.done += n
+	if m.cb != nil && time.Since(m.last) >= progressInterval {
+		m.emit()
+	}
+}
+
+func (m *progressMeter) finish() { m.emit() }
+
+// progressWriter wraps a destination and counts written bytes.
+type progressWriter struct {
+	w io.Writer
+	m *progressMeter
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	if n > 0 {
+		p.m.add(int64(n))
+	}
+	return n, err
+}
+
+// progressReader wraps a source and counts read bytes.
+type progressReader struct {
+	r io.Reader
+	m *progressMeter
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	if n > 0 {
+		p.m.add(int64(n))
+	}
+	return n, err
+}
+
+// readerSize returns the number of bytes left in r when it is seekable
+// (for example an *os.File), or -1 otherwise. The position is restored.
+func readerSize(r io.Reader) int64 {
+	s, ok := r.(io.Seeker)
+	if !ok {
+		return -1
+	}
+	cur, err := s.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return -1
+	}
+	end, err := s.Seek(0, io.SeekEnd)
+	if err != nil {
+		return -1
+	}
+	if _, err := s.Seek(cur, io.SeekStart); err != nil {
+		return -1
+	}
+	if end < cur {
+		return 0
+	}
+	return end - cur
+}
+
 // Client is one FTP control connection. Methods are not safe for
 // concurrent use except Close, which unblocks a running transfer.
 type Client struct {
 	addr string
 	opt  Options
 
-	mu     sync.Mutex
-	conn   net.Conn
-	r      *bufio.Reader
-	closed bool
+	mu       sync.Mutex
+	conn     net.Conn
+	r        *bufio.Reader
+	closed   bool
+	progress Progress
+}
+
+// SetProgress installs (or clears, with nil) the callback that receives
+// transfer progress for later Retrieve/Store calls. The callback runs on
+// the transfer's goroutine and may be called from any goroutine-safe code.
+func (c *Client) SetProgress(fn Progress) {
+	c.mu.Lock()
+	c.progress = fn
+	c.mu.Unlock()
+}
+
+func (c *Client) progressFn() Progress {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.progress
 }
 
 // Dial opens the control connection and waits for the 220 greeting.
@@ -362,8 +471,36 @@ func (c *Client) List(path string) ([]Entry, error) {
 
 // Retrieve downloads name into w and returns the byte count.
 func (c *Client) Retrieve(name string, w io.Writer) (int64, error) {
+	return c.RetrieveResume(name, w, 0, -1)
+}
+
+// RetrieveResume downloads name into w starting at offset (0 downloads the
+// whole file). A non-zero offset sends REST first and continues from that
+// byte, so w should receive the remainder only (append to the existing
+// prefix). total is the full file size used for progress; pass -1 to let
+// the client ask the server with SIZE when a progress callback is set. The
+// returned count is the number of bytes transferred by this call.
+func (c *Client) RetrieveResume(name string, w io.Writer, offset, total int64) (int64, error) {
 	if !validName(name) {
 		return 0, errors.New("远程文件名为空或包含换行")
+	}
+	if offset < 0 {
+		return 0, errors.New("续传偏移不能为负数")
+	}
+	cb := c.progressFn()
+	if total < 0 && cb != nil {
+		if sz, serr := c.Size(name); serr == nil {
+			total = sz
+		}
+	}
+	if offset > 0 {
+		code, msg, err := c.cmd("REST %d", offset)
+		if err != nil {
+			return 0, err
+		}
+		if code != 350 {
+			return 0, fmt.Errorf("服务器不支持续传: %d %s", code, msg)
+		}
 	}
 	dc, err := c.openData()
 	if err != nil {
@@ -377,7 +514,9 @@ func (c *Client) Retrieve(name string, w io.Writer) (int64, error) {
 		}
 		return 0, fmt.Errorf("RETR 失败: %d %s", code, msg)
 	}
-	n, cerr := io.Copy(w, dc)
+	meter := newProgressMeter(cb, offset, total)
+	n, cerr := io.Copy(&progressWriter{w: w, m: meter}, dc)
+	meter.finish()
 	dc.Close()
 	code, msg, ferr := c.readResp()
 	if cerr != nil {
@@ -397,6 +536,11 @@ func (c *Client) Store(name string, r io.Reader) (int64, error) {
 	if !validName(name) {
 		return 0, errors.New("远程文件名为空或包含换行")
 	}
+	cb := c.progressFn()
+	total := int64(-1)
+	if cb != nil {
+		total = readerSize(r)
+	}
 	dc, err := c.openData()
 	if err != nil {
 		return 0, err
@@ -409,7 +553,9 @@ func (c *Client) Store(name string, r io.Reader) (int64, error) {
 		}
 		return 0, fmt.Errorf("STOR 失败: %d %s", code, msg)
 	}
-	n, cerr := io.Copy(dc, r)
+	meter := newProgressMeter(cb, 0, total)
+	n, cerr := io.Copy(dc, &progressReader{r: r, m: meter})
+	meter.finish()
 	dc.Close()
 	code, msg, ferr := c.readResp()
 	if cerr != nil {

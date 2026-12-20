@@ -110,8 +110,10 @@ SYS C_IC_NA_1 总召唤 CA=1 COT=激活确认(7) 对象=1
 
 ## FTP
 
-- **客户端**：被动模式（优先 `PASV`，失败或 IPv6 用 `EPSV`），数据连接使用控制连接对端地址以穿透 NAT；支持 `USER/PASS/TYPE I/PWD/CWD/MKD/RMD/DELE/RNFR+RNTO/SIZE/LIST/RETR/STOR/QUIT`；`LIST` 响应兼容 Unix `ls -l`、DOS/IIS、MLSD 格式；控制命令 20 秒超时，密码在日志中显示 `***`。
-- **服务端**：被动模式（`PASV`/`EPSV`），`LIST` 输出 Unix 风格并按目录优先排序；路径经归一化后限制在根目录（`..`/反斜杠/绝对路径都不能越界）；可选匿名或账号密码、只读模式；`PORT/EPRT`、`REST`、`AUTH TLS` 返回 502。
+- **客户端**：被动模式（优先 `PASV`，失败或 IPv6 用 `EPSV`），数据连接使用控制连接对端地址以穿透 NAT；支持 `USER/PASS/TYPE I/PWD/CWD/MKD/RMD/DELE/RNFR+RNTO/SIZE/LIST/RETR/STOR/REST+RETR/QUIT`；`LIST` 响应兼容 Unix `ls -l`、DOS/IIS、MLSD 格式；控制命令 20 秒超时，密码在日志中显示 `***`。
+- **进度回调**：`SetProgress(func(done, total int64))`，`done` 含续传偏移、`total = -1` 表示未知（上传时不可 `Seek` 的源）；开始时回调一次、传输中约每 50 ms 节流、结束必回调一次。
+- **下载续传**：`RetrieveResume(name, w, offset, total)` 在 `offset > 0` 时先发 `REST <offset>` 并要求 `350`，再 `RETR` 接收剩余字节（调用方追加写入）；`REST` 被拒（如 `502`）时页面回退为完整下载；上传为整文件 `STOR`，不支持 `APPE`/上传续传。
+- **服务端**：被动模式（`PASV`/`EPSV`），`LIST` 输出 Unix 风格并按目录优先排序；路径经归一化后限制在根目录（`..`/反斜杠/绝对路径都不能越界）；可选匿名或账号密码、只读模式；`REST <offset>` 回 `350`（一次性偏移，非法/负数/非数字回 `501`），`RETR` 从偏移发送剩余字节（偏移超过文件长度回 `554`），`STOR` 清除未消费偏移；`PORT/EPRT`、`AUTH TLS` 返回 502；`FEAT` 声明 `REST STREAM`。
 - **日志示例**：
   ```
   → USER anonymous
@@ -134,5 +136,5 @@ SYS C_IC_NA_1 总召唤 CA=1 COT=激活确认(7) 对象=1
 - 网络扫描仅 IPv4，单次最多 1024 个地址。
 - MQTT 客户端支持 ws/wss（默认路径 `/mqtt`），但内嵌 Broker 只监听 TCP，不含 TLS/WebSocket；需要 TLS 或 WebSocket 联调时连接外部 Broker。
 - 内嵌 Broker 无认证、无 TLS。
-- FTP 仅被动模式、明文（无 FTPS/AUTH TLS），不支持主动模式 `PORT/EPRT`、断点续传 `REST` 与 MLSD 列表命令（可解析服务端 MLSx 格式但客户端只发 LIST）。
+- FTP 仅被动模式、明文（无 FTPS/AUTH TLS），不支持主动模式 `PORT/EPRT` 与 MLSD 列表命令（可解析服务端 MLSx 格式但客户端只发 LIST）；续传仅支持下载（`REST`+`RETR`，依赖本地目标文件已存在且小于远端文件），上传只能整文件 `STOR` 覆盖，不支持 `APPE` 追加。
 - 界面日志单行显示上限 420 字符（文件完整）。

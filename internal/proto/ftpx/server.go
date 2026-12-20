@@ -171,6 +171,12 @@ type ftpSession struct {
 	dataLn     net.Listener
 	renameFrom string
 
+	// restOffset is the one-shot restart point set by REST and consumed by
+	// the next RETR (download resume); STOR clears it because upload append
+	// is not supported yet.
+	restOffset int64
+	restSet    bool
+
 	loggedUser string
 }
 
@@ -293,7 +299,7 @@ func (t *ftpSession) dispatch(cmd, arg string) bool {
 	case "SYST":
 		_ = t.reply(215, "UNIX Type: L8")
 	case "FEAT":
-		_ = t.reply(211, "Features:\nUTF8\nEPSV\nPASV\nSIZE\nMDTM\nMLST type*;size*;modify*;")
+		_ = t.reply(211, "Features:\nUTF8\nEPSV\nPASV\nSIZE\nMDTM\nREST STREAM\nMLST type*;size*;modify*;")
 	case "OPTS":
 		_ = t.reply(200, "OK")
 	case "AUTH":
@@ -311,7 +317,14 @@ func (t *ftpSession) dispatch(cmd, arg string) bool {
 	case "ALLO":
 		_ = t.reply(202, "No storage allocation necessary")
 	case "REST":
-		_ = t.reply(502, "REST not supported")
+		off, ok := parseRestOffset(arg)
+		if !ok {
+			t.restOffset, t.restSet = 0, false
+			_ = t.reply(501, "Syntax error in REST parameter: %q", arg)
+			return false
+		}
+		t.restOffset, t.restSet = off, true
+		_ = t.reply(350, "Restarting at %d. Send STORE or RETRIEVE to initiate transfer", off)
 	case "PORT", "EPRT":
 		_ = t.reply(502, "Active mode not supported; use PASV or EPSV")
 	case "PWD", "XPWD":
@@ -544,7 +557,32 @@ func (t *ftpSession) handleList(cmd, arg string) {
 	t.s.logf("%s ← %s %s (%d 项)", t.conn.RemoteAddr(), cmd, v, len(entries))
 }
 
+// parseRestOffset accepts only a plain non-negative decimal integer.
+func parseRestOffset(arg string) (int64, bool) {
+	if arg == "" {
+		return 0, false
+	}
+	for i := 0; i < len(arg); i++ {
+		if arg[i] < '0' || arg[i] > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.ParseInt(arg, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+// takeRest consumes the one-shot restart offset set by REST.
+func (t *ftpSession) takeRest() (int64, bool) {
+	off, set := t.restOffset, t.restSet
+	t.restOffset, t.restSet = 0, false
+	return off, set
+}
+
 func (t *ftpSession) handleRetr(arg string) {
+	offset, _ := t.takeRest()
 	if strings.TrimSpace(arg) == "" {
 		_ = t.reply(550, "RETR failed: empty name")
 		return
@@ -559,18 +597,30 @@ func (t *ftpSession) handleRetr(arg string) {
 		_ = t.reply(550, "RETR failed: no such regular file")
 		return
 	}
+	if offset > fi.Size() {
+		t.closeData()
+		_ = t.reply(554, "REST offset %d is beyond the end of %s (%d bytes)", offset, path.Base(full), fi.Size())
+		return
+	}
 	f, oerr := os.Open(full)
 	if oerr != nil {
 		_ = t.reply(550, "RETR failed: %v", oerr)
 		return
 	}
 	defer f.Close()
+	if offset > 0 {
+		if _, serr := f.Seek(offset, io.SeekStart); serr != nil {
+			t.closeData()
+			_ = t.reply(551, "REST failed: %v", serr)
+			return
+		}
+	}
 	dc, derr := t.takeData()
 	if derr != nil {
 		_ = t.reply(425, "Use PASV or EPSV first")
 		return
 	}
-	_ = t.reply(150, "Opening BINARY mode data connection for %s (%d bytes)", path.Base(full), fi.Size())
+	_ = t.reply(150, "Opening BINARY mode data connection for %s (%d bytes)", path.Base(full), fi.Size()-offset)
 	n, cerr := io.Copy(dc, f)
 	_ = dc.Close()
 	if cerr != nil {
@@ -578,10 +628,17 @@ func (t *ftpSession) handleRetr(arg string) {
 		return
 	}
 	_ = t.reply(226, "Transfer complete")
+	if offset > 0 {
+		t.s.logf("%s → RETR %s 自 %d 字节续传（本次 %d 字节）", t.conn.RemoteAddr(), arg, offset, n)
+		return
+	}
 	t.s.logf("%s → RETR %s (%d 字节)", t.conn.RemoteAddr(), arg, n)
 }
 
 func (t *ftpSession) handleStor(arg string) {
+	// Upload resume (REST + STOR / APPE) is not implemented yet; drop any
+	// pending restart offset so a stale REST cannot affect later commands.
+	t.takeRest()
 	if t.s.opt.ReadOnly {
 		_ = t.reply(550, "Permission denied (read-only)")
 		return

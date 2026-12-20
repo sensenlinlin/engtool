@@ -96,6 +96,16 @@ func (a *App) touch() {
 	a.dirty.Store(true)
 }
 
+// runOnMain runs fn on the UI thread when the window event loop is running
+// and inline otherwise (tests and headless previews have no loop to post to).
+func (a *App) runOnMain(fn func()) {
+	if a.win == nil {
+		fn()
+		return
+	}
+	mygo.RunOnMain(fn)
+}
+
 // startTicker draws at most one frame per 80ms while something changed.
 func (a *App) startTicker() {
 	go func() {

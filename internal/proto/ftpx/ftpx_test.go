@@ -2,6 +2,7 @@ package ftpx
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -319,5 +320,208 @@ func TestListingTimestamp(t *testing.T) {
 	parsed := ParseListing(out)
 	if len(parsed) != 1 || parsed[0].Name != "x.bin" || parsed[0].Size != 9 || parsed[0].Modified.Month() != 12 {
 		t.Fatalf("round trip = %+v", parsed)
+	}
+}
+
+// progressSamples records every Progress callback pair in order.
+type progressSamples struct {
+	done, total []int64
+}
+
+func (s *progressSamples) add(done, total int64) {
+	s.done = append(s.done, done)
+	s.total = append(s.total, total)
+}
+
+// patternBytes builds deterministic, position-dependent content so a
+// resumed transfer cannot pass by accident.
+func patternBytes(n int) []byte {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = byte(i*31 + i/251)
+	}
+	return b
+}
+
+func checkProgress(t *testing.T, name string, s progressSamples, wantTotal int64) {
+	t.Helper()
+	if len(s.done) < 2 {
+		t.Fatalf("%s: progress fired %d times, want at least start and finish", name, len(s.done))
+	}
+	for i, total := range s.total {
+		if total != wantTotal {
+			t.Fatalf("%s: sample %d total = %d, want %d (all=%v)", name, i, total, wantTotal, s.total)
+		}
+	}
+	for i := 1; i < len(s.done); i++ {
+		if s.done[i] < s.done[i-1] {
+			t.Fatalf("%s: progress went backwards: %v", name, s.done)
+		}
+	}
+	last := len(s.done) - 1
+	if s.done[0] != 0 && s.done[0] != wantTotal/2 {
+		t.Errorf("%s: first sample done = %d, want 0 or resume offset", name, s.done[0])
+	}
+	if s.done[last] != wantTotal {
+		t.Errorf("%s: final done = %d, want %d (all=%v)", name, s.done[last], wantTotal, s.done)
+	}
+}
+
+func TestProgressAndResumeDownload(t *testing.T) {
+	root := t.TempDir()
+	_, addr := startTestServer(t, ServerOptions{Root: root})
+	c := dialLogin(t, addr, "anonymous", "")
+	defer c.Close()
+
+	payload := patternBytes(256 * 1024)
+	local := filepath.Join(t.TempDir(), "upload.bin")
+	if err := os.WriteFile(local, payload, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Upload with progress: total comes from the local file size.
+	f, err := os.Open(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var up progressSamples
+	c.SetProgress(up.add)
+	n, err := c.Store("big.bin", f)
+	_ = f.Close()
+	c.SetProgress(nil)
+	if err != nil || n != int64(len(payload)) {
+		t.Fatalf("Store = %d, %v", n, err)
+	}
+	checkProgress(t, "upload", up, int64(len(payload)))
+
+	// Plain download still returns the whole file and reports full progress.
+	var full bytes.Buffer
+	var down progressSamples
+	c.SetProgress(down.add)
+	n, err = c.Retrieve("big.bin", &full)
+	c.SetProgress(nil)
+	if err != nil || n != int64(len(payload)) || !bytes.Equal(full.Bytes(), payload) {
+		t.Fatalf("Retrieve = %d, %v, equal=%v", n, err, bytes.Equal(full.Bytes(), payload))
+	}
+	checkProgress(t, "download", down, int64(len(payload)))
+
+	// Resume from 100 KiB: only the remainder arrives, and prefix+remainder
+	// is byte-identical to the original upload.
+	const have = 100 * 1024
+	var rest bytes.Buffer
+	var res progressSamples
+	c.SetProgress(res.add)
+	n, err = c.RetrieveResume("big.bin", &rest, have, int64(len(payload)))
+	c.SetProgress(nil)
+	if err != nil || n != int64(len(payload)-have) {
+		t.Fatalf("RetrieveResume = %d, %v", n, err)
+	}
+	if !bytes.Equal(append(append([]byte(nil), payload[:have]...), rest.Bytes()...), payload) {
+		t.Fatalf("resumed file differs from original (prefix %d + rest %d)", have, rest.Len())
+	}
+	if len(res.done) < 2 || res.done[0] != have || res.done[len(res.done)-1] != int64(len(payload)) {
+		t.Fatalf("resume progress = %v, want first %d and last %d", res.done, have, len(payload))
+	}
+	for i, total := range res.total {
+		if total != int64(len(payload)) {
+			t.Fatalf("resume progress total[%d] = %d, want %d", i, total, len(payload))
+		}
+	}
+
+	// With total = -1 the client asks the server with SIZE for the total.
+	var rest2 bytes.Buffer
+	var res2 progressSamples
+	c.SetProgress(res2.add)
+	n, err = c.RetrieveResume("big.bin", &rest2, have, -1)
+	c.SetProgress(nil)
+	if err != nil || n != int64(len(payload)-have) || !bytes.Equal(rest2.Bytes(), payload[have:]) {
+		t.Fatalf("RetrieveResume with SIZE = %d, %v", n, err)
+	}
+	if res2.done[len(res2.done)-1] != int64(len(payload)) || res2.total[0] != int64(len(payload)) {
+		t.Fatalf("SIZE-derived progress = done %v total %v", res2.done, res2.total)
+	}
+
+	// An unknown-size upload (non-seekable reader) still completes with
+	// total -1 reported to the progress callback.
+	var upUnknown progressSamples
+	c.SetProgress(upUnknown.add)
+	n, err = c.Store("stream.bin", io.NopCloser(bytes.NewReader(payload[:4096])))
+	c.SetProgress(nil)
+	if err != nil || n != 4096 {
+		t.Fatalf("Store(reader) = %d, %v", n, err)
+	}
+	if len(upUnknown.done) == 0 || upUnknown.done[len(upUnknown.done)-1] != 4096 || upUnknown.total[0] != -1 {
+		t.Fatalf("unknown-size progress = done %v total %v", upUnknown.done, upUnknown.total)
+	}
+}
+
+func TestRestCommandErrors(t *testing.T) {
+	root := t.TempDir()
+	body := []byte("0123456789")
+	if err := os.WriteFile(filepath.Join(root, "a.bin"), body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, addr := startTestServer(t, ServerOptions{Root: root})
+	c := dialLogin(t, addr, "anonymous", "")
+	defer c.Close()
+
+	code, msg, err := c.cmd("FEAT")
+	if err != nil || code != 211 || !strings.Contains(msg, "REST STREAM") {
+		t.Fatalf("FEAT should advertise REST STREAM: %d %q %v", code, msg, err)
+	}
+
+	// Malformed or negative arguments are rejected with 501 and leave no
+	// restart point behind.
+	for _, arg := range []string{"-5", "abc", "1.5", "+3", "", "99999999999999999999999999", "10 20"} {
+		code, msg, err := c.cmd("REST %s", arg)
+		if err != nil || code != 501 {
+			t.Errorf("REST %q = %d %q %v, want 501", arg, code, msg, err)
+		}
+		var got bytes.Buffer
+		if _, err := c.Retrieve("a.bin", &got); err != nil || !bytes.Equal(got.Bytes(), body) {
+			t.Errorf("after REST %q full retrieve = %q, %v", arg, got.Bytes(), err)
+		}
+	}
+
+	// REST 4 then a plain RETR sends bytes 4..9, and the restart point is
+	// one-shot: the next RETR is complete again.
+	if code, msg, err := c.cmd("REST 4"); err != nil || code != 350 {
+		t.Fatalf("REST 4 = %d %q %v", code, msg, err)
+	}
+	var part bytes.Buffer
+	if _, err := c.Retrieve("a.bin", &part); err != nil || part.String() != "456789" {
+		t.Fatalf("RETR after REST 4 = %q, %v", part.String(), err)
+	}
+	var again bytes.Buffer
+	if _, err := c.Retrieve("a.bin", &again); err != nil || !bytes.Equal(again.Bytes(), body) {
+		t.Fatalf("RETR after one-shot REST = %q, %v", again.Bytes(), err)
+	}
+
+	// REST at exactly the file size transfers zero bytes successfully.
+	var empty bytes.Buffer
+	if n, err := c.RetrieveResume("a.bin", &empty, int64(len(body)), int64(len(body))); err != nil || n != 0 || empty.Len() != 0 {
+		t.Fatalf("REST at EOF = %d, %v, %q", n, err, empty.Bytes())
+	}
+
+	// An offset beyond the end is refused at RETR time (554) without
+	// poisoning the session: a later full download works.
+	if _, err := c.RetrieveResume("a.bin", &bytes.Buffer{}, int64(len(body))+1, int64(len(body))); err == nil || !strings.Contains(err.Error(), "554") {
+		t.Fatalf("REST beyond EOF error = %v, want 554", err)
+	}
+	var after bytes.Buffer
+	if _, err := c.Retrieve("a.bin", &after); err != nil || !bytes.Equal(after.Bytes(), body) {
+		t.Fatalf("RETR after failed resume = %q, %v", after.Bytes(), err)
+	}
+
+	// A pending REST is dropped by STOR (upload append is not supported).
+	if code, _, err := c.cmd("REST 3"); err != nil || code != 350 {
+		t.Fatalf("REST 3 = %d, %v", code, err)
+	}
+	if _, err := c.Store("a.bin", strings.NewReader("new")); err != nil {
+		t.Fatalf("Store: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "a.bin"))
+	if err != nil || string(got) != "new" {
+		t.Fatalf("STOR after REST = %q, %v; want fresh overwrite", got, err)
 	}
 }

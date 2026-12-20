@@ -95,6 +95,7 @@ go vet ./...
 - 服务端仅被动模式（`PASV`/`EPSV`，数据端口动态分配）；`resolve()` 以 `path.Clean("/"+v)` 归一后拼接根目录并用 `filepath.Rel` 校验，`..`、反斜杠、绝对路径都限制在根目录内。
 - 匿名规则：`User` 为空或 `anonymous` 时任意用户名密码通过；否则必须匹配 `User`/`Pass`；`ReadOnly` 拒绝上传/删除/新建/重命名。
 - 客户端 `PASV` 失败回退 `EPSV`，数据连接取控制连接对端 IP 以穿透 NAT；`ParseListing` 兼容 Unix / DOS / MLSD 列表；密码在日志中显示为 `***`。
+- 续传与进度：服务端 `REST` 以会话一次性偏移实现（`RETR` 入口 `takeRest()` 消费，`STOR` 清除；非法参数 `501`、偏移越界 `554`）；客户端 `SetProgress` 以 50 ms 节流上报 `(done, total)`（`done` 含偏移、`total=-1` 未知），`RetrieveResume(name, w, offset, total)` 先 `REST` 再 `RETR`。页面 `ftpClientPage.transferInto` 在本地已有半截文件时以追加方式续传，`REST` 被拒则回退完整下载；视图用 `ui.Progress`（总量未知传负值）+ `progressLabel` 显示进度行。后台 goroutine 回写主线程字段统一走 `App.runOnMain`（无窗口/测试时内联执行）。
 
 ## 扩展步骤
 

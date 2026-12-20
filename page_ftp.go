@@ -104,6 +104,10 @@ type ftpClientPage struct {
 	logs      []string
 	msg       string
 	lastErr   string
+	// transfer progress of the running upload/download (progTotal 0 = unknown)
+	progOn    bool
+	progDone  int64
+	progTotal int64
 
 	// view state (main thread)
 	selRow   int
@@ -158,12 +162,16 @@ func (p *ftpClientPage) run(a *App, what string, fn func(c *ftpx.Client) (string
 	p.busy = true
 	p.msg = what + " …"
 	p.lastErr = ""
+	p.progOn = false
+	p.progDone = 0
+	p.progTotal = 0
 	p.mu.Unlock()
 	a.touch()
 	go func() {
 		msg, err := fn(c)
 		p.mu.Lock()
 		p.busy = false
+		p.progOn = false
 		if err != nil {
 			p.lastErr = what + "失败: " + err.Error()
 			p.msg = ""
@@ -174,6 +182,48 @@ func (p *ftpClientPage) run(a *App, what string, fn func(c *ftpx.Client) (string
 		p.mu.Unlock()
 		p.app.touch()
 	}()
+}
+
+// beginProgress turns the transfer progress row on; total <= 0 means unknown.
+func (p *ftpClientPage) beginProgress(total int64) {
+	p.mu.Lock()
+	p.progOn = true
+	p.progDone = 0
+	p.progTotal = total
+	p.mu.Unlock()
+}
+
+// setProgress is the ftpx.Progress callback; safe from worker goroutines.
+func (p *ftpClientPage) setProgress(done, total int64) {
+	p.mu.Lock()
+	p.progDone = done
+	p.progTotal = total
+	p.mu.Unlock()
+	p.app.touch()
+}
+
+// progressFraction maps transferred/total bytes to 0..1; negative means the
+// total is unknown (indeterminate activity).
+func progressFraction(done, total int64) float64 {
+	if total <= 0 {
+		return -1
+	}
+	if done <= 0 {
+		return 0
+	}
+	if done >= total {
+		return 1
+	}
+	return float64(done) / float64(total)
+}
+
+// progressLabel formats transfer progress as "100.0 KB / 256.0 KB · 39%";
+// when the total is unknown it degrades to "已传 4.0 KB".
+func progressLabel(done, total int64) string {
+	if total <= 0 {
+		return "已传 " + fmtSize(done)
+	}
+	return fmt.Sprintf("%s / %s · %d%%", fmtSize(done), fmtSize(total), int(progressFraction(done, total)*100))
 }
 
 func (p *ftpClientPage) setEntries(cwd string, entries []ftpx.Entry) {
@@ -201,7 +251,7 @@ func (p *ftpClientPage) toggleConnect(a *App) {
 			p.lastErr = ""
 			p.mu.Unlock()
 			p.logLine("SYS 已断开")
-			mygo.RunOnMain(func() { p.selRow = -1; p.dirInput = "/"; a.touch() })
+			a.runOnMain(func() { p.selRow = -1; p.dirInput = "/"; a.touch() })
 			a.touch()
 		}()
 		return
@@ -261,7 +311,7 @@ func (p *ftpClientPage) toggleConnect(a *App) {
 		if lerr != nil {
 			p.logLine("ERR LIST 失败: " + lerr.Error())
 		}
-		mygo.RunOnMain(func() { p.dirInput = pwd; p.selRow = -1; a.touch() })
+		a.runOnMain(func() { p.dirInput = pwd; p.selRow = -1; a.touch() })
 		a.touch()
 	}()
 }
@@ -283,7 +333,7 @@ func (p *ftpClientPage) goDir(a *App, dir, what string) {
 			return "", err
 		}
 		p.setEntries(pwd, entries)
-		mygo.RunOnMain(func() { p.dirInput = pwd; p.selRow = -1; a.touch() })
+		a.runOnMain(func() { p.dirInput = pwd; p.selRow = -1; a.touch() })
 		return fmt.Sprintf("当前目录 %s（%d 项）", pwd, len(entries)), nil
 	})
 }
@@ -310,7 +360,7 @@ func (p *ftpClientPage) mkdir(a *App) {
 		if err != nil {
 			return "", err
 		}
-		mygo.RunOnMain(func() { p.newDir = ""; a.touch() })
+		a.runOnMain(func() { p.newDir = ""; a.touch() })
 		return fmt.Sprintf("已新建目录 %s（当前 %d 项）", name, len(entries)), nil
 	})
 }
@@ -337,7 +387,7 @@ func (p *ftpClientPage) removeSelected(a *App) {
 		if _, err := p.refreshList(c); err != nil {
 			return "", err
 		}
-		mygo.RunOnMain(func() { p.selRow = -1; a.touch() })
+		a.runOnMain(func() { p.selRow = -1; a.touch() })
 		return "已删除 " + e.Name, nil
 	})
 }
@@ -355,6 +405,13 @@ func (p *ftpClientPage) upload(a *App) {
 			return "", err
 		}
 		defer f.Close()
+		total := int64(-1)
+		if fi, serr := f.Stat(); serr == nil {
+			total = fi.Size()
+		}
+		p.beginProgress(total)
+		c.SetProgress(p.setProgress)
+		defer c.SetProgress(nil)
 		n, err := c.Store(remote, f)
 		if err != nil {
 			return "", err
@@ -362,8 +419,50 @@ func (p *ftpClientPage) upload(a *App) {
 		if _, err := p.refreshList(c); err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("已上传 %s（%s）→ 当前目录", fmtSize(n), remote), nil
+		return fmt.Sprintf("已上传 %s（%d 字节）→ %s", fmtSize(n), n, remote), nil
 	})
+}
+
+// transferInto downloads one remote file into save. When save already holds
+// a shorter prefix of the remote file the transfer resumes from its current
+// size with REST; otherwise (or when the server refuses resume) the file is
+// downloaded from the beginning. written counts bytes moved by this call;
+// resumedFrom is the byte offset the resume started at (0 = full download).
+func (p *ftpClientPage) transferInto(c *ftpx.Client, name, save string, total, have int64) (written, resumedFrom int64, err error) {
+	if have > 0 && total > 0 && have < total {
+		f, oerr := os.OpenFile(save, os.O_WRONLY|os.O_APPEND, 0o644)
+		if oerr == nil {
+			n, rerr := c.RetrieveResume(name, f, have, total)
+			cerr := f.Close()
+			if rerr == nil && cerr == nil {
+				return n, have, nil
+			}
+			if rerr == nil {
+				rerr = cerr
+			}
+			if n > 0 {
+				// Keep the grown partial file so the next attempt resumes further.
+				return n, have, rerr
+			}
+			p.logLine("SYS 服务器未接受续传，改为完整下载")
+		} else {
+			p.logLine("SYS 无法打开已有文件续传，改为完整下载: " + oerr.Error())
+		}
+	}
+	f, oerr := os.Create(save)
+	if oerr != nil {
+		return 0, 0, oerr
+	}
+	n, rerr := c.RetrieveResume(name, f, 0, total)
+	cerr := f.Close()
+	if rerr != nil {
+		_ = os.Remove(save)
+		return n, 0, rerr
+	}
+	if cerr != nil {
+		return n, 0, cerr
+	}
+	return n, 0, nil
 }
 
 func (p *ftpClientPage) downloadEntry(a *App, e ftpx.Entry) {
@@ -381,21 +480,30 @@ func (p *ftpClientPage) downloadEntry(a *App, e ftpx.Entry) {
 				return "", err
 			}
 		}
-		f, err := os.Create(save)
+		total, serr := c.Size(e.Name)
+		if serr != nil {
+			total = e.Size
+		}
+		var have int64
+		if fi, ferr := os.Stat(save); ferr == nil && !fi.IsDir() {
+			have = fi.Size()
+		}
+		if have > 0 && total > 0 && have < total {
+			p.logLine(fmt.Sprintf("SYS 发现本地已有 %d 字节，从偏移 %d 续传 %s（共 %d 字节）", have, have, e.Name, total))
+		}
+		p.beginProgress(total)
+		c.SetProgress(p.setProgress)
+		defer c.SetProgress(nil)
+		written, resumedFrom, err := p.transferInto(c, e.Name, save, total, have)
 		if err != nil {
 			return "", err
 		}
-		n, err := c.Retrieve(e.Name, f)
-		cerr := f.Close()
-		if err != nil {
-			_ = os.Remove(save)
-			return "", err
+		a.runOnMain(func() { p.savePath = save; a.touch() })
+		if resumedFrom > 0 {
+			return fmt.Sprintf("已下载 %s（共 %d 字节，续传 %d 字节，自偏移 %d）→ %s ← %s",
+				fmtSize(resumedFrom+written), resumedFrom+written, written, resumedFrom, e.Name, save), nil
 		}
-		if cerr != nil {
-			return "", cerr
-		}
-		mygo.RunOnMain(func() { p.savePath = save; a.touch() })
-		return fmt.Sprintf("已下载 %s（%s）→ %s", fmtSize(n), e.Name, save), nil
+		return fmt.Sprintf("已下载 %s（%d 字节）→ %s ← %s", fmtSize(written), written, e.Name, save), nil
 	})
 }
 
@@ -416,7 +524,7 @@ func (p *ftpClientPage) pickLocal(a *App) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		mygo.RunOnMain(func() { p.localPath = paths[0]; a.touch() })
+		a.runOnMain(func() { p.localPath = paths[0]; a.touch() })
 	}()
 }
 
@@ -432,7 +540,7 @@ func (p *ftpClientPage) pickSave(a *App) {
 		if err != nil || path == "" {
 			return
 		}
-		mygo.RunOnMain(func() { p.savePath = path; a.touch() })
+		a.runOnMain(func() { p.savePath = path; a.touch() })
 	}()
 }
 
@@ -442,6 +550,7 @@ func (p *ftpClientPage) view(c *ui.Context, a *App) {
 	p.mu.Lock()
 	connected, busy := p.connected, p.busy
 	cwd, msg, lastErr := p.cwd, p.msg, p.lastErr
+	progOn, progDone, progTotal := p.progOn, p.progDone, p.progTotal
 	entries := append([]ftpx.Entry(nil), p.entries...)
 	logs := append([]string(nil), p.logs...)
 	p.mu.Unlock()
@@ -520,6 +629,15 @@ func (p *ftpClientPage) view(c *ui.Context, a *App) {
 			ui.Spacer(c)
 			hint(c, "选中行后下载；双击目录进入")
 		})
+		if progOn {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
+				ui.Text(c, "传输进度").FontSize(12).TextColor(colMuted)
+				ui.Progress(c, progressFraction(progDone, progTotal)).Grow(1).TextColor(colAccent)
+				ui.Text(c, progressLabel(progDone, progTotal)).Font("monospace").FontSize(12).TextColor(colInk).SingleLine()
+			})
+		} else {
+			note(c, iconInfo, "下载时若本地目标文件已存在且小于远端文件，会自动从已有字节处断点续传；上传始终整文件覆盖（暂不支持上传续传）。")
+		}
 	})
 
 	panelGrow(c, 2, iconFolder, "目录列表", func() {
@@ -717,7 +835,7 @@ func (p *ftpserverPage) pickRoot(a *App) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		mygo.RunOnMain(func() {
+		a.runOnMain(func() {
 			p.rootDir = paths[0]
 			p.refreshEntries()
 			a.touch()

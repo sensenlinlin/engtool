@@ -218,6 +218,21 @@ func TestRenderFilledPreviews(t *testing.T) {
 		cp.selRow = 1
 		tt.Frame()
 		shot("ftpclient_filled", tt.Image())
+
+		// Mid-transfer progress row at the 1180x740 minimum window.
+		cp.mu.Lock()
+		cp.msg = "下载 firmware.bin …"
+		cp.progOn, cp.progDone, cp.progTotal = true, 102400, 262144
+		cp.mu.Unlock()
+		ttMin := ui.NewTester(a.view, 1180, 740)
+		ttMin.Frame()
+		shot("ftpclient_progress_1180", ttMin.Image())
+		cp.mu.Lock()
+		cp.msg = ""
+		cp.progOn, cp.progDone, cp.progTotal = false, 0, 0
+		cp.mu.Unlock()
+		tt.Frame()
+
 		cp.toggleConnect(a)
 		time.Sleep(60 * time.Millisecond)
 

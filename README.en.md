@@ -40,7 +40,7 @@ The project is mirrored on three code hosts — view the code, download releases
 | Simulators | MQTT broker | Built-in broker (mochi-mqtt) accepting anonymous clients |
 | | Modbus slave | Modbus TCP / RTU slave, 100 points in four areas, optional auto-incrementing input registers |
 | | IEC104 slave | Answers STARTDT/STOPDT/TESTFR, interrogation and single commands; periodic or manual uploads |
-| File transfer | FTP client | Passive mode (PASV / EPSV) against standard FTP servers: browse, enter/up, mkdir, delete, upload a local file, download the selected file (Save As), full command/response log |
+| File transfer | FTP client | Passive mode (PASV / EPSV) against standard FTP servers: browse, enter/up, mkdir, delete, upload a local file, download the selected file (Save As) with a progress bar, resume interrupted downloads via `REST` (falls back to a full download when the server refuses), full command/response log |
 | | FTP server | Built-in passive-mode FTP server: sandboxed root, anonymous or user/password, read-only switch, root picker, file listing and connection/transfer log |
 
 ## Download & Install
@@ -95,7 +95,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 3. **MQTT**: open "MQTT Broker" → start broker (default 1883); open "MQTT 客户端" → protocol `tcp`, broker address `127.0.0.1:1883` → connect → subscribe `bench/#` → publish `bench/test` = `hello` → the message appears in the list. `ssl` / `ws` / `wss` are available from the protocol dropdown (defaults 8883 / 8083 / 8084).
 4. **TCP loopback**: open "TCP 服务端" → listen on `0.0.0.0:9000`; open "TCP 客户端" → connect to `127.0.0.1:9000` → send `hello\r\n` and see it in both logs.
 5. **Scan**: open "扫描 · ping · telnet" → "填入本机网段" → "开始扫描" — runs in the background without opening console windows; results show IP, latency, hostname and open ports.
-6. **FTP**: open "FTP 服务端" → the root defaults to `%AppData%\EngTool\ftp-root` (editable) → "启动服务" (default `0.0.0.0:2121`); switch to "FTP 客户端" → host `127.0.0.1`, port `2121`, user `anonymous` → "连接" → pick a local file with "选择…" → "上传到当前目录"; select a file in the list and click "下载选中文件" to download it.
+6. **FTP**: open "FTP 服务端" → the root defaults to `%AppData%\EngTool\ftp-root` (editable) → "启动服务" (default `0.0.0.0:2121`); switch to "FTP 客户端" → host `127.0.0.1`, port `2121`, user `anonymous` → "连接" → pick a local file with "选择…" → "上传到当前目录" (a progress bar shows the transfer); select a file in the list and click "下载选中文件" to download it. If only part of the file exists locally, downloading again resumes from that offset with `REST` (visible in the log).
 
 ## Documentation & Wiki
 
