@@ -33,7 +33,7 @@
 | 版本 | 主题 | 状态 |
 | --- | --- | --- |
 | v0.3.0 | FTP 客户端 + FTP 服务端 | 已发布 |
-| v0.3.x | FTP 续传/进度、Modbus 0F/10 与 ASCII、IEC104 自定义 ASDU、CSV 点表、时序统计 | 进行中（FTP 下载续传/进度、Modbus 多写已完成） |
+| v0.3.x | FTP 续传/进度、Modbus 0F/10 与 ASCII、IEC104 自定义 ASDU、CSV 点表、时序统计 | 进行中（FTP 下载续传/进度、Modbus 多写已完成；Modbus ASCII 帧编解码库已完成，主/从站接入待续） |
 | v0.4.0 | 周期轮询点表、记录 CSV、实时曲线/录波 | 计划 |
 | v0.5.0 | MQTT 5、TLS/mTLS、Broker 管理视图 | 计划 |
 | v0.6.0 | EngBroker 独立（配置/TLS/Auth/ACL/桥接/Web/Prometheus） | 计划 |
