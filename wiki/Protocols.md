@@ -37,7 +37,7 @@
 
 主站收发超时默认 1.5 s；应答长度按功能码推算，超过 50 ms 静默即认为帧结束，收到后校验从站地址、CRC 与功能码。
 
-### ASCII 帧（协议库）
+### ASCII 帧（主站已支持）
 
 帧格式：`:` + 从站地址/PDU/LRC 的十六进制字符 + `\r\n`（每个字节两位大写十六进制）。LRC 为从站地址与 PDU 全部字节累加和的二进制补码（加上累加和等于 0）。示例：
 
@@ -46,7 +46,16 @@
 :01030000000AF2\r\n
 ```
 
-协议库 `internal/proto/modbus/ascii.go` 提供 `LRC`、`EncodeASCII`、`DecodeASCII`、`ASCIIFrameLen`：编码拒绝空 PDU 与超过 253 字节的 PDU（整帧最长 513 字节）；解码接受小写十六进制与省略 `\r\n` 的输入，中文错误区分缺少起始符 `:`、十六进制字符数为奇数、非法十六进制字符、帧过短/过长与 LRC 校验失败。目前仅完成帧编解码与单元测试，主站/从站的 ASCII 串口传输与界面选项尚未接入。
+协议库 `internal/proto/modbus/ascii.go` 提供 `LRC`、`EncodeASCII`、`DecodeASCII`、`ASCIIFrameLen`：编码拒绝空 PDU 与超过 253 字节的 PDU（整帧最长 513 字节）；解码接受小写十六进制与省略 `\r\n` 的输入，中文错误区分缺少起始符 `:`、十六进制字符数为奇数、非法十六进制字符、帧过短/过长与 LRC 校验失败。
+
+主站已接入 ASCII（`master_ascii.go` 的 `OpenASCII(cfg)`）：在「Modbus RTU」页把「串口协议」切到 `ASCII` 即可用同一套读写按钮按 ASCII 帧收发；响应按 `LF` 结束（不靠静默间隔切帧），校验从站地址与 LRC，超时默认 1.5 s，异常响应同样显示为中文异常说明；日志直接输出 ASCII 文本帧。示例：
+
+```
+TX  :010300000002FA
+RX  :0103041234ABCD3A
+```
+
+ASCII 从站模拟尚未提供（从站页仍为 TCP / RTU）。
 
 ### TCP 帧（MBAP）
 
@@ -143,7 +152,7 @@ SYS C_IC_NA_1 总召唤 CA=1 COT=激活确认(7) 对象=1
 - 串口独占；RTU 从站以 5 ms 读空闲间隔近似帧间隔，过低波特率下长帧可能被拆分。
 - Modbus 主站为同步请求-响应，同一连接同时只处理一个事务。
 - Modbus 从站固定 100 点；主站页提供 FC15/FC16 批量写入，数量与地址范围在发包前校验（寄存器 1~123、线圈 1~1960、起始+数量不超过 65536）。
-- Modbus ASCII 目前只有帧编解码库（`LRC`/`EncodeASCII`/`DecodeASCII`），界面与串口传输仍为 RTU / TCP，ASCII 主从站尚未提供。
+- Modbus ASCII 已支持主站串口收发（主站页「串口协议」= `ASCII`）；ASCII 从站模拟尚未提供，从站页仍为 TCP / RTU。
 - IEC104 不做序号窗口流控（每收一帧即确认）；不校验发送/接收序号的连续性；不支持文件传输、电度、循环数据、参数加载等类型。
 - 网络扫描仅 IPv4，单次最多 1024 个地址。
 - MQTT 客户端支持 ws/wss（默认路径 `/mqtt`），但内嵌 Broker 只监听 TCP，不含 TLS/WebSocket；需要 TLS 或 WebSocket 联调时连接外部 Broker。

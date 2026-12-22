@@ -27,7 +27,7 @@ EngTool 是面向工程现场调试的 Windows 桌面工具箱（Go + MyGo 原�
 | 网络探测 | 扫描 · ping · telnet | 网段扫描（ping 或端口判定存活），单点 ping 延迟、telnet 端口与首包横幅 |
 | 收发终端 | 串口 / TCP 客户端 / TCP 服务端 / UDP | ASCII/HEX、转义、定时发送、断线重连、接收存盘（.log + .rx） |
 | 协议主站 | MQTT 客户端 | 订阅、发布、断线重连后自动恢复订阅，查看收到报文 |
-| | Modbus RTU / TCP 主站 | 01/02/03/04 读，05/06 写单点，15/16 批量写多线圈/多寄存器，帧日志 |
+| | Modbus RTU / ASCII / TCP 主站 | 01/02/03/04 读，05/06 写单点，15/16 批量写多线圈/多寄存器；RTU 页「串口协议」可切 RTU / ASCII，帧日志 |
 | | IEC104 主站 | STARTDT、总召、单点遥控、TESTFR、点表解析 |
 | 服务模拟 | MQTT Broker | 内嵌 mochi-mqtt，匿名连接 |
 | | Modbus 从站 | TCP/RTU，100 点四区模拟，可手改、输入寄存器可递增 |

@@ -35,7 +35,7 @@ The project is mirrored on three code hosts — view the code, download releases
 | Network probe | Scan · ping · telnet | CIDR sweep (ICMP ping + TCP port liveness), single ping latency, telnet port check with first-banner capture; on Windows ICMP uses the system API in the background, so no console window ever flashes |
 | Raw terminals | Serial / TCP client / TCP server / UDP | Unified sessions: ASCII (with escapes) / HEX send & display, timed send, auto reconnect, receive-to-disk, log panel |
 | Protocol masters | MQTT client | Protocol dropdown (`tcp` / `ssl` / `ws` / `wss`) + host[:port] with automatic default ports; subscribe (restored after reconnect), publish ASCII/HEX, QoS 0/1/2, retain |
-| | Modbus RTU master / Modbus TCP master | FC 01/02/03/04 read, FC 05/06 single write, FC 15/16 multiple coils/registers write, hex frame log |
+| | Modbus RTU / ASCII / TCP master | FC 01/02/03/04 read, FC 05/06 single write, FC 15/16 multiple coils/registers write; the serial page switches between RTU and ASCII framing (ASCII frames such as `:010300000002FA` are logged as readable text), hex frame log |
 | | IEC104 master | STARTDT, general interrogation, single command, TESTFR, S/E frames; decodes single/double point, normalized, scaled, short float |
 | Simulators | MQTT broker | Built-in broker (mochi-mqtt) accepting anonymous clients |
 | | Modbus slave | Modbus TCP / RTU slave, 100 points in four areas, optional auto-incrementing input registers |

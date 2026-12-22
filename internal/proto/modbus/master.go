@@ -54,47 +54,20 @@ func (m *Master) SetUnit(u byte) {
 
 // OpenRTU opens the serial port for Modbus RTU.
 func OpenRTU(cfg RTUConfig) (*Master, error) {
-	if strings.TrimSpace(cfg.Port) == "" {
-		return nil, errors.New("串口号不能为空，例如 COM3")
-	}
-	if cfg.Baud <= 0 {
-		return nil, fmt.Errorf("波特率无效: %d", cfg.Baud)
-	}
-	if cfg.DataBits == 0 {
-		cfg.DataBits = 8
-	}
-	if cfg.StopBits == 0 {
-		cfg.StopBits = 1
-	}
-	if cfg.Timeout <= 0 {
-		cfg.Timeout = time.Second
-	}
-	mode := &serial.Mode{BaudRate: cfg.Baud, DataBits: cfg.DataBits, StopBits: serial.OneStopBit, Parity: serial.NoParity}
-	switch cfg.Parity {
-	case "even":
-		mode.Parity = serial.EvenParity
-	case "odd":
-		mode.Parity = serial.OddParity
-	case "mark":
-		mode.Parity = serial.MarkParity
-	case "space":
-		mode.Parity = serial.SpaceParity
-	}
-	if cfg.StopBits == 2 {
-		mode.StopBits = serial.TwoStopBits
-	}
-	port, err := serial.Open(cfg.Port, mode)
+	cfg, err := normalizeSerialConfig(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("打开串口 %s 失败: %w", cfg.Port, err)
+		return nil, err
 	}
-	_ = port.SetReadTimeout(50 * time.Millisecond)
-	_ = port.ResetInputBuffer()
+	port, err := openSerialPort(cfg)
+	if err != nil {
+		return nil, err
+	}
 	return &Master{
 		kind:    "rtu",
 		unit:    cfg.Unit,
 		timeout: cfg.Timeout,
 		port:    port,
-		desc:    fmt.Sprintf("%s @%d %d%s%d", cfg.Port, cfg.Baud, cfg.DataBits, parityLetter(cfg.Parity), cfg.StopBits),
+		desc:    serialDesc(cfg),
 	}, nil
 }
 
@@ -170,6 +143,8 @@ func (m *Master) Exchange(pdu []byte) ([]byte, error) {
 	switch m.kind {
 	case "rtu":
 		resp, err = m.exchangeRTU(pdu)
+	case "ascii":
+		resp, err = m.exchangeASCII(pdu)
 	case "tcp":
 		resp, err = m.exchangeTCP(pdu)
 	default:

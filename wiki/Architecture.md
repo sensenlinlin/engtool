@@ -69,7 +69,7 @@ TCP 服务端是监听型，不实现 Link，独立提供 `Start/Stop/Clients/Se
 
 ### Modbus
 
-自研实现：CRC16（初值 0xFFFF、多项式 0xA001）；ASCII 帧编解码（`ascii.go`：`:` 起始、累加和二进制补码 LRC、CRLF 结尾，最长 PDU 253 字节，解码兼容小写与省略 CRLF 并给出中文错误分类，暂无界面接入）；`Bank.HandlePDU` 支持 01/02/03/04/05/06/0F/10 与异常 01/02/03（0F 校验数量 1~1960 与字节数 `(数量+7)/8`）；主站 RTU 按功能码推算长度并以 50 ms 静默切帧，TCP 校验 MBAP 事务号；`WriteMultipleRegisters`/`WriteMultipleCoils` 发包前校验数量与 65535 上限，应答比对起始地址与数量；从站 TCP/RTU 共用 Bank。
+自研实现：CRC16（初值 0xFFFF、多项式 0xA001）；ASCII 帧编解码（`ascii.go`：`:` 起始、累加和二进制补码 LRC、CRLF 结尾，最长 PDU 253 字节，解码兼容小写与省略 CRLF 并给出中文错误分类）；主站 `OpenASCII`（`master_ascii.go`）复用 RTU 串口打开逻辑，按行读到 `LF` 并按 LRC/从站地址校验，`serialLink` 抽象便于内存假串口单测，界面按文本显示 ASCII 帧（`modbusFrameText`）；`Bank.HandlePDU` 支持 01/02/03/04/05/06/0F/10 与异常 01/02/03（0F 校验数量 1~1960 与字节数 `(数量+7)/8`）；主站 RTU 按功能码推算长度并以 50 ms 静默切帧，TCP 校验 MBAP 事务号；`WriteMultipleRegisters`/`WriteMultipleCoils` 发包前校验数量与 65535 上限，应答比对起始地址与数量；从站 TCP/RTU 共用 Bank。
 
 ### IEC104
 

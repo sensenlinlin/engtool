@@ -96,20 +96,28 @@ func parityName(p string) string {
 }
 
 // ---------------------------------------------------------------------------
-// Modbus master (RTU / TCP share this page)
+// Modbus master (RTU / ASCII / TCP share this page)
+
+// Serial master constructors, kept as variables so page tests can check
+// which transport connect() picks without a physical serial port.
+var (
+	modbusOpenRTU   = modbus.OpenRTU
+	modbusOpenASCII = modbus.OpenASCII
+)
 
 type modbusMasterPage struct {
 	app  *App
 	mode string // "rtu" or "tcp"
 
 	// connection form
-	portName string
-	baud     string
-	dataBits string
-	parity   string
-	stopBits string
-	unit     string
-	tcpAddr  string
+	portName    string
+	serialProto string // "RTU" or "ASCII" for the serial modes
+	baud        string
+	dataBits    string
+	parity      string
+	stopBits    string
+	unit        string
+	tcpAddr     string
 
 	// read/write form
 	fcChoice   string
@@ -136,32 +144,40 @@ type modbusMasterPage struct {
 
 func newModbusMasterPage(a *App, mode string) *modbusMasterPage {
 	p := &modbusMasterPage{
-		app:        a,
-		mode:       mode,
-		portName:   "COM3",
-		baud:       "9600",
-		dataBits:   "8",
-		parity:     "无",
-		stopBits:   "1",
-		unit:       "1",
-		tcpAddr:    "127.0.0.1:502",
-		fcChoice:   modbusReadChoices[2],
-		startAddr:  "0",
-		quantity:   "10",
-		writeAddr:  "0",
-		writeValue: "1234",
-		coilOn:     true,
-		mwAddr:     "0",
-		mwRegs:     "100, 200, 300",
-		mwBits:     "1, 0, 1, 1",
+		app:         a,
+		mode:        mode,
+		portName:    "COM3",
+		serialProto: "RTU",
+		baud:        "9600",
+		dataBits:    "8",
+		parity:      "无",
+		stopBits:    "1",
+		unit:        "1",
+		tcpAddr:     "127.0.0.1:502",
+		fcChoice:    modbusReadChoices[2],
+		startAddr:   "0",
+		quantity:    "10",
+		writeAddr:   "0",
+		writeValue:  "1234",
+		coilOn:      true,
+		mwAddr:      "0",
+		mwRegs:      "100, 200, 300",
+		mwBits:      "1, 0, 1, 1",
 	}
 	p.logState.FollowEnd = true
 	p.resultState.FollowEnd = true
 	return p
 }
 
+func (p *modbusMasterPage) ascii() bool {
+	return p.mode == "rtu" && p.serialProto == "ASCII"
+}
+
 func (p *modbusMasterPage) title() string {
 	if p.mode == "rtu" {
+		if p.ascii() {
+			return "Modbus ASCII 主站"
+		}
 		return "Modbus RTU 主站"
 	}
 	return "Modbus TCP 主站"
@@ -169,6 +185,9 @@ func (p *modbusMasterPage) title() string {
 
 func (p *modbusMasterPage) subtitle() string {
 	if p.mode == "rtu" {
+		if p.ascii() {
+			return "串口 Modbus ASCII 主站（: 起始、LRC、CRLF）：读线圈/离散量/寄存器，写单线圈/单寄存器与多写 (16)/(15)"
+		}
 		return "串口 Modbus RTU 主站：读线圈/离散量/寄存器，写单线圈/单寄存器，支持多寄存器 (16) 与多线圈 (15) 批量写"
 	}
 	return "Modbus TCP 主站（MBAP）：读线圈/离散量/寄存器，写单线圈/单寄存器，支持多寄存器 (16) 与多线圈 (15) 批量写"
@@ -210,7 +229,12 @@ func (p *modbusMasterPage) connect(a *App) {
 			p.setErr("波特率无效")
 			return
 		}
-		m, err = modbus.OpenRTU(modbus.RTUConfig{Port: strings.TrimSpace(p.portName), Baud: baud, DataBits: db, Parity: parityName(p.parity), StopBits: sb, Unit: byte(unit), Timeout: 1500 * time.Millisecond})
+		cfg := modbus.RTUConfig{Port: strings.TrimSpace(p.portName), Baud: baud, DataBits: db, Parity: parityName(p.parity), StopBits: sb, Unit: byte(unit), Timeout: 1500 * time.Millisecond}
+		if p.ascii() {
+			m, err = modbusOpenASCII(cfg)
+		} else {
+			m, err = modbusOpenRTU(cfg)
+		}
 	} else {
 		m, err = modbus.OpenTCP(strings.TrimSpace(p.tcpAddr), byte(unit), 3*time.Second)
 	}
@@ -219,9 +243,11 @@ func (p *modbusMasterPage) connect(a *App) {
 		p.logLine("ERR " + err.Error())
 		return
 	}
+	kind := m.Kind()
 	m.OnFrame = func(dir string, frame []byte) {
+		text := modbusFrameText(kind, frame)
 		p.mu.Lock()
-		pushLog(&p.logs, fmt.Sprintf("%s  %s", dir, codec.EncodeHex(frame)), 400)
+		pushLog(&p.logs, fmt.Sprintf("%s  %s", dir, text), 400)
 		p.mu.Unlock()
 		p.app.touch()
 	}
@@ -233,6 +259,16 @@ func (p *modbusMasterPage) connect(a *App) {
 		_ = old.Close()
 	}
 	p.logLine("SYS 已连接 " + m.Desc() + fmt.Sprintf("（从站 %d）", unit))
+}
+
+// modbusFrameText formats a wire frame for the log console: ASCII frames
+// are already printable text (without the trailing CRLF), RTU/TCP frames
+// are shown as spaced hex.
+func modbusFrameText(kind string, frame []byte) string {
+	if kind == "ascii" {
+		return strings.TrimRight(string(frame), "\r\n")
+	}
+	return codec.EncodeHex(frame)
 }
 
 func (p *modbusMasterPage) disconnect(a *App) {
@@ -506,7 +542,8 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 		})
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 			if p.mode == "rtu" {
-				labeled(c, "串口", func() { ui.TextInput(c, &p.portName).Placeholder("COM3").Width(110) })
+				labeled(c, "串口", func() { ui.TextInput(c, &p.portName).Placeholder("COM3").Width(100) })
+				labeled(c, "串口协议", func() { ui.Select(c, &p.serialProto, []string{"RTU", "ASCII"}).Width(84) })
 				labeled(c, "波特率", func() { ui.Select(c, &p.baud, baudChoices) })
 				labeled(c, "数据位", func() { ui.Select(c, &p.dataBits, []string{"8", "7", "6", "5"}) })
 				labeled(c, "校验", func() { ui.Select(c, &p.parity, []string{"无", "奇", "偶"}) })
