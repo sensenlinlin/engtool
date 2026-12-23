@@ -38,7 +38,7 @@ The project is mirrored on three code hosts — view the code, download releases
 | | Modbus RTU / ASCII / TCP master | FC 01/02/03/04 read, FC 05/06 single write, FC 15/16 multiple coils/registers write; the serial page switches between RTU and ASCII framing (ASCII frames such as `:010300000002FA` are logged as readable text), hex frame log |
 | | IEC104 master | STARTDT, general interrogation, single command, TESTFR, S/E frames; decodes single/double point, normalized, scaled, short float |
 | Simulators | MQTT broker | Built-in broker (mochi-mqtt) accepting anonymous clients |
-| | Modbus slave | Modbus TCP / RTU slave, 100 points in four areas, optional auto-incrementing input registers |
+| | Modbus slave | Modbus TCP / RTU / ASCII slave, 100 points in four areas, optional auto-incrementing input registers; ASCII frames are logged as readable text (e.g. `RX  :010300000002FA`) |
 | | IEC104 slave | Answers STARTDT/STOPDT/TESTFR, interrogation and single commands; periodic or manual uploads |
 | File transfer | FTP client | Passive mode (PASV / EPSV) against standard FTP servers: browse, enter/up, mkdir, delete, upload a local file, download the selected file (Save As) with a progress bar, resume interrupted downloads via `REST` (falls back to a full download when the server refuses), full command/response log |
 | | FTP server | Built-in passive-mode FTP server: sandboxed root, anonymous or user/password, read-only switch, root picker, file listing and connection/transfer log |
@@ -90,7 +90,7 @@ go tool mygo build -platform windows/amd64,darwin/universal,linux/amd64
 
 ### 5-minute self-test
 
-1. **Modbus**: open "Modbus 从站模拟" → start slave (default `0.0.0.0:502`); open "Modbus TCP 主站" → connect `127.0.0.1:502`, slave address 1 → read `04 读输入寄存器`, start 0, count 8 → expect `0..7`; write value 1234 to address 0 with "写单寄存器 (06)" and read holding registers.
+1. **Modbus**: open "Modbus 从站模拟" → start slave (default `0.0.0.0:502`); open "Modbus TCP 主站" → connect `127.0.0.1:502`, slave address 1 → read `04 读输入寄存器`, start 0, count 8 → expect `0..7`; write value 1234 to address 0 with "写单寄存器 (06)" and read holding registers. For ASCII, pick `Modbus ASCII` as the slave type and `ASCII` as the master serial protocol, then pair them over a virtual serial cable (see `docs/screenshots/10-modbus-ascii-slave.png`).
 2. **IEC104**: open "IEC104 从站模拟" → start slave (default `0.0.0.0:2404`, CA=1); open "IEC104 主站" → connect `127.0.0.1:2404` → "总召唤" shows 8 points (IOA 1–4 single point, 1001–1004 short float); send a command to IOA 2 and watch the slave point table update.
 3. **MQTT**: open "MQTT Broker" → start broker (default 1883); open "MQTT 客户端" → protocol `tcp`, broker address `127.0.0.1:1883` → connect → subscribe `bench/#` → publish `bench/test` = `hello` → the message appears in the list. `ssl` / `ws` / `wss` are available from the protocol dropdown (defaults 8883 / 8083 / 8084).
 4. **TCP loopback**: open "TCP 服务端" → listen on `0.0.0.0:9000`; open "TCP 客户端" → connect to `127.0.0.1:9000` → send `hello\r\n` and see it in both logs.

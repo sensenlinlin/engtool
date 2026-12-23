@@ -143,6 +143,20 @@ func TestRenderFilledPreviews(t *testing.T) {
 	tt.Frame()
 	shot("modbusslave_filled", tt.Image())
 
+	// modbus ASCII slave at the 1180x740 minimum window: serial settings
+	// with the type switch and readable ASCII frame lines in the console.
+	a.modbusSlv.mode = 2
+	a.modbusSlv.logs = []string{
+		"09:32:10.000 SYS Modbus ASCII 从站已启动: COM3 @9600 8N1 ASCII（从站地址 1，0 表示应答所有地址）\n",
+		"09:32:12.100 RX  :010300000002FA\n",
+		"09:32:12.104 TX  :010304006400C8CC\n",
+	}
+	ttMin := ui.NewTester(a.view, 1180, 740)
+	ttMin.Frame()
+	shot("modbusslave_ascii_1180", ttMin.Image())
+	a.modbusSlv.mode = 0
+	a.modbusSlv.logs = nil
+
 	// iec104 master against a loopback slave, after a general interrogation
 	if slave, err := iec104.Listen(iec104.SlaveOptions{Addr: "127.0.0.1:0", CommonAddr: 1, Points: iec104.DefaultPoints()}); err == nil {
 		a.page = "iecmaster"

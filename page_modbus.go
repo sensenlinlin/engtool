@@ -645,12 +645,16 @@ func (p *modbusMasterPage) view(c *ui.Context, a *App) {
 }
 
 // ---------------------------------------------------------------------------
-// Modbus slave simulator (TCP / RTU)
+// Modbus slave simulator (TCP / RTU / ASCII)
+
+// modbusStartASCIISlave is a variable so page tests can check which
+// constructor start() picks without a physical serial port.
+var modbusStartASCIISlave = modbus.StartASCIISlave
 
 type modbusSlavePage struct {
 	app *App
 
-	mode       int // 0 TCP, 1 RTU
+	mode       int // 0 TCP, 1 RTU, 2 ASCII
 	addr       string
 	portName   string
 	baud       string
@@ -669,6 +673,7 @@ type modbusSlavePage struct {
 	mu       sync.Mutex
 	tcp      *modbus.TCPSlave
 	rtu      *modbus.RTUSlave
+	ascii    *modbus.ASCIISlave
 	bumpStop chan struct{}
 	logs     []string
 	logState ui.ListState
@@ -695,7 +700,16 @@ func newModbusSlavePage(a *App) *modbusSlavePage {
 func (p *modbusSlavePage) running() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.tcp != nil || p.rtu != nil
+	return p.tcp != nil || p.rtu != nil || p.ascii != nil
+}
+
+// slaveFrameText formats a slave wire frame for the log console: ASCII
+// lines are already printable text (CRLF trimmed), TCP/RTU frames are hex.
+func (p *modbusSlavePage) slaveFrameText(frame []byte) string {
+	if p.mode == 2 {
+		return modbusFrameText("ascii", frame)
+	}
+	return codec.EncodeHex(frame)
 }
 
 func (p *modbusSlavePage) logLine(text string) {
@@ -708,7 +722,7 @@ func (p *modbusSlavePage) logLine(text string) {
 func (p *modbusSlavePage) start(a *App) {
 	p.lastErr = ""
 	p.mu.Lock()
-	if p.tcp != nil || p.rtu != nil {
+	if p.tcp != nil || p.rtu != nil || p.ascii != nil {
 		p.mu.Unlock()
 		return
 	}
@@ -721,7 +735,7 @@ func (p *modbusSlavePage) start(a *App) {
 	}
 	onFrame := func(dir string, frame []byte) {
 		p.mu.Lock()
-		pushLog(&p.logs, fmt.Sprintf("%s  %s", dir, codec.EncodeHex(frame)), 400)
+		pushLog(&p.logs, fmt.Sprintf("%s  %s", dir, p.slaveFrameText(frame)), 400)
 		p.mu.Unlock()
 		p.app.touch()
 	}
@@ -757,26 +771,42 @@ func (p *modbusSlavePage) start(a *App) {
 		}
 		db, _ := strconv.Atoi(p.dataBits)
 		sb, _ := strconv.Atoi(p.stopBits)
-		slave, err := modbus.StartRTUSlave(modbus.RTUConfig{Port: strings.TrimSpace(p.portName), Baud: baud, DataBits: db, Parity: parityName(p.parity), StopBits: sb, Unit: byte(unit)}, p.bank)
-		if err != nil {
-			p.lastErr = err.Error()
-			p.logLine("ERR " + err.Error())
-			return
+		cfg := modbus.RTUConfig{Port: strings.TrimSpace(p.portName), Baud: baud, DataBits: db, Parity: parityName(p.parity), StopBits: sb, Unit: byte(unit)}
+		if p.mode == 2 {
+			slave, err := modbusStartASCIISlave(cfg, p.bank)
+			if err != nil {
+				p.lastErr = err.Error()
+				p.logLine("ERR " + err.Error())
+				return
+			}
+			slave.OnFrame = onFrame
+			slave.OnRequest = onRequest
+			p.mu.Lock()
+			p.ascii = slave
+			p.mu.Unlock()
+			p.logLine("SYS Modbus ASCII 从站已启动: " + slave.Desc() + fmt.Sprintf("（从站地址 %d，0 表示应答所有地址）", unit))
+		} else {
+			slave, err := modbus.StartRTUSlave(cfg, p.bank)
+			if err != nil {
+				p.lastErr = err.Error()
+				p.logLine("ERR " + err.Error())
+				return
+			}
+			slave.OnFrame = onFrame
+			slave.OnRequest = onRequest
+			p.mu.Lock()
+			p.rtu = slave
+			p.mu.Unlock()
+			p.logLine("SYS Modbus RTU 从站已启动: " + slave.Desc() + fmt.Sprintf("（从站地址 %d，0 表示应答所有地址）", unit))
 		}
-		slave.OnFrame = onFrame
-		slave.OnRequest = onRequest
-		p.mu.Lock()
-		p.rtu = slave
-		p.mu.Unlock()
-		p.logLine("SYS Modbus RTU 从站已启动: " + slave.Desc() + fmt.Sprintf("（从站地址 %d，0 表示应答所有地址）", unit))
 	}
 	p.app.touch()
 }
 
 func (p *modbusSlavePage) stop(a *App) {
 	p.mu.Lock()
-	tcp, rtu := p.tcp, p.rtu
-	p.tcp, p.rtu = nil, nil
+	tcp, rtu, ascii := p.tcp, p.rtu, p.ascii
+	p.tcp, p.rtu, p.ascii = nil, nil, nil
 	p.mu.Unlock()
 	if tcp != nil {
 		if err := tcp.Close(); err != nil {
@@ -789,6 +819,12 @@ func (p *modbusSlavePage) stop(a *App) {
 			p.logLine("ERR 关闭 RTU 从站: " + err.Error())
 		}
 		p.logLine("SYS Modbus RTU 从站已停止")
+	}
+	if ascii != nil {
+		if err := ascii.Close(); err != nil {
+			p.logLine("ERR 关闭 ASCII 从站: " + err.Error())
+		}
+		p.logLine("SYS Modbus ASCII 从站已停止")
 	}
 	p.app.touch()
 }
@@ -869,12 +905,12 @@ func (p *modbusSlavePage) writeCoil(a *App) {
 }
 
 func (p *modbusSlavePage) view(c *ui.Context, a *App) {
-	pageTitle(c, "Modbus 从站模拟", "Modbus TCP / RTU 从站，100 个线圈/离散量/保持寄存器/输入寄存器，配合主站页或其他主站联调")
+	pageTitle(c, "Modbus 从站模拟", "Modbus TCP / RTU / ASCII 从站，100 个线圈/离散量/保持寄存器/输入寄存器，配合主站页或其他主站联调")
 
 	card(c, func() {
 		cardHead(c, iconCpu, "从站设置")
 		ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
-			labeled(c, "从站类型", func() { ui.Segmented(c, &p.mode, "Modbus TCP", "Modbus RTU") })
+			labeled(c, "从站类型", func() { ui.Segmented(c, &p.mode, "Modbus TCP", "Modbus RTU", "Modbus ASCII") })
 			if p.mode == 0 {
 				labeled(c, "监听地址", func() { ui.TextInput(c, &p.addr).Placeholder("0.0.0.0:502").Width(190) })
 			} else {
@@ -907,7 +943,7 @@ func (p *modbusSlavePage) view(c *ui.Context, a *App) {
 				ui.Text(c, p.lastErr).FontSize(12).TextColor(colRedDeep).Grow(1)
 			})
 		}
-		note(c, iconInfo, "模拟区初值：输入寄存器 [i]=i，其余为 0。TCP 从站应答任意从站地址；RTU 从站的从站地址填 0 应答所有地址。")
+		note(c, iconInfo, "模拟区初值：输入寄存器 [i]=i，其余为 0。TCP 从站应答任意从站地址；RTU / ASCII 从站的从站地址填 0 应答所有地址，ASCII 帧在日志中以可读文本显示。")
 	})
 
 	card(c, func() {

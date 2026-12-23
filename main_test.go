@@ -24,7 +24,7 @@ func TestEveryPageRenders(t *testing.T) {
 		{"mqttbroker", "内置 MQTT 3.1.1/5.0 Broker"},
 		{"modbusrtu", "串口 Modbus RTU 主站"},
 		{"modbustcp", "Modbus TCP 主站（MBAP）"},
-		{"modbusslave", "Modbus TCP / RTU 从站"},
+		{"modbusslave", "Modbus TCP / RTU / ASCII 从站"},
 		{"iecmaster", "IEC 60870-5-104 控制站"},
 		{"iecslave", "被控站：应答 STARTDT/TESTFR"},
 		{"ftpclient", "连接 FTP 服务器"},
